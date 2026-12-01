@@ -742,9 +742,37 @@
         </div>
 
         <!-- Backup / Reset -->
-        <div class="space-y-2.5 pt-3 border-t border-white/10">
-          <h3 class="font-semibold text-white">Portable Backup (Settings + Photos)</h3>
-          <p class="text-[11px] text-slate-400">Export your settings and uploaded gallery photos into a single file to move between browsers.</p>
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <h3 class="font-semibold text-white">Automatic Cloud Sync (All Browsers)</h3>
+          <p class="text-[11px] text-slate-400">Connect a free Firebase project once, then enter the same Sync Passphrase on any browser to auto-sync photos and settings without manual files.</p>
+
+          <div class="space-y-2 rounded-xl bg-white/[0.04] border border-white/10 p-3">
+            <div>
+              <label class="block text-[11px] text-slate-300 mb-1">Sync Passphrase (use the same phrase on all devices)</label>
+              <input type="text" id="syncRoomKeyInput" placeholder="e.g., alex-home-dashboard-2026"
+                class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+            </div>
+
+            <div id="customFirebaseConfigSection" class="space-y-1.5">
+              <label class="block text-[11px] text-slate-300">Firebase Config JSON (required when self-hosted)</label>
+              <textarea id="customFirebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+                class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-white/40"></textarea>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="saveCloudSyncCredentials()"
+                class="flex-1 accent-bg text-slate-950 font-semibold text-xs py-1.5 px-3 rounded-lg hover:opacity-90 transition cursor-pointer">
+                Connect & Sync
+              </button>
+              <button onclick="disconnectCloudSync()"
+                class="py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-slate-300 cursor-pointer">
+                Disconnect
+              </button>
+            </div>
+          </div>
+
+          <h3 class="font-semibold text-white pt-2">Portable Backup (Settings + Photos)</h3>
+          <p class="text-[11px] text-slate-400">Or export your settings and uploaded gallery photos into a single file to move manually.</p>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="exportConfigJson()"
               class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer">
@@ -772,17 +800,48 @@
   <!-- 8. APPLICATION LOGIC (Cloud Sync, IndexedDB, Slideshow, Weather, RSS) -->
   <!-- ===================================================================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const CUSTOM_SYNC_STORAGE_KEY = 'ambient_horizon_cloud_sync_v1';
+    const builtInAppId = typeof __app_id !== 'undefined' ? __app_id : 'amb-dash-3035c';
+    const DEFAULT_EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDPg3yMod0dlMFuBNRk_spKYLAjGUzM6Tg",
+      authDomain: "amb-dash-3035c.firebaseapp.com",
+      databaseURL: "https://amb-dash-3035c-default-rtdb.firebaseio.com",
+      projectId: "amb-dash-3035c",
+      storageBucket: "amb-dash-3035c.firebasestorage.app",
+      messagingSenderId: "275296548073",
+      appId: "1:275296548073:web:d83af0c2930c50fb5e2c78",
+      measurementId: "G-6XCWTYR2C1"
+    };
+
     let firebaseApp = null;
     let firebaseAuth = null;
     let firebaseDb = null;
     let currentCloudUser = null;
+    let activeNamespaceId = builtInAppId;
     let unsubscribeGallerySnapshot = null;
     let unsubscribeSettingsSnapshot = null;
+
+    function getSavedSyncCredentials() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_SYNC_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : { roomKey: '', firebaseConfigStr: '' };
+      } catch (_) {
+        return { roomKey: '', firebaseConfigStr: '' };
+      }
+    }
+
+    function sanitizeRoomKey(rawKey) {
+      return String(rawKey || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
 
     function updateSyncBanner(text, badge, isReady = false) {
       const textEl = document.getElementById('cloudSyncStatusText');
@@ -798,17 +857,53 @@
 
     async function initCloudSync() {
       try {
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateSyncBanner('Local browser cache active (use Export Bundle to move)', 'Local Only', false);
+        const savedCreds = getSavedSyncCredentials();
+        const roomInput = document.getElementById('syncRoomKeyInput');
+        const configInput = document.getElementById('customFirebaseConfigInput');
+        if (roomInput && savedCreds.roomKey) roomInput.value = savedCreds.roomKey;
+        if (configInput && savedCreds.firebaseConfigStr) configInput.value = savedCreds.firebaseConfigStr;
+
+        if (unsubscribeGallerySnapshot) { unsubscribeGallerySnapshot(); unsubscribeGallerySnapshot = null; }
+        if (unsubscribeSettingsSnapshot) { unsubscribeSettingsSnapshot(); unsubscribeSettingsSnapshot = null; }
+
+        let firebaseConfig = null;
+        let isCustomConfig = false;
+
+        if (savedCreds.firebaseConfigStr && savedCreds.firebaseConfigStr.trim()) {
+          // Allow users to paste either raw JSON or a JS snippet containing { apiKey: ... }
+          const cleaned = savedCreds.firebaseConfigStr
+            .trim()
+            .replace(/^[^{]*/, '')
+            .replace(/[^}]*$/, '')
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          firebaseConfig = JSON.parse(cleaned);
+          isCustomConfig = true;
+        } else if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = JSON.parse(__firebase_config);
+        } else {
+          firebaseConfig = DEFAULT_EMBEDDED_FIREBASE_CONFIG;
+        }
+
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          updateSyncBanner('Enter Firebase Config + Sync Passphrase in Style tab', 'Local Only', false);
           return;
         }
 
-        const firebaseConfig = JSON.parse(__firebase_config);
+        const cleanRoom = sanitizeRoomKey(savedCreds.roomKey);
+        activeNamespaceId = cleanRoom ? `room-${cleanRoom}` : builtInAppId;
+
+        // Re-initialize cleanly if switching Firebase projects
+        const existingApps = getApps();
+        for (const app of existingApps) {
+          await deleteApp(app);
+        }
+
         firebaseApp = initializeApp(firebaseConfig);
         firebaseAuth = getAuth(firebaseApp);
         firebaseDb = getFirestore(firebaseApp);
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        if (!isCustomConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(firebaseAuth, __initial_auth_token);
         } else {
           await signInAnonymously(firebaseAuth);
@@ -817,13 +912,14 @@
         onAuthStateChanged(firebaseAuth, (user) => {
           currentCloudUser = user;
           if (!user) return;
-          updateSyncBanner(`Cloud Gallery Synced (${user.uid})`, 'Synced', true);
+          const label = cleanRoom ? `Synced Room: ${cleanRoom}` : `Cloud Synced (${user.uid.slice(0, 8)}…)`;
+          updateSyncBanner(label, 'Live Sync', true);
           subscribeToCloudGallery(user);
           subscribeToCloudSettings(user);
         });
       } catch (err) {
-        console.warn('Cloud sync unavailable, falling back to local IndexedDB:', err);
-        updateSyncBanner('Local browser cache active (use Export Bundle to move)', 'Local Only', false);
+        console.warn('Cloud sync setup error:', err);
+        updateSyncBanner('Check Firebase Config JSON or Firestore rules', 'Sync Error', false);
       }
     }
 
@@ -831,7 +927,7 @@
       if (!firebaseDb || !user) return;
       if (unsubscribeGallerySnapshot) unsubscribeGallerySnapshot();
 
-      const galleryCol = collection(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos');
+      const galleryCol = collection(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos');
       unsubscribeGallerySnapshot = onSnapshot(
         galleryCol,
         async (snapshot) => {
@@ -859,6 +955,7 @@
         },
         (error) => {
           console.warn('Gallery snapshot listener warning:', error);
+          updateSyncBanner('Firestore permission denied — enable public/auth rules', 'Rule Error', false);
         }
       );
     }
@@ -867,7 +964,7 @@
       if (!firebaseDb || !user) return;
       if (unsubscribeSettingsSnapshot) unsubscribeSettingsSnapshot();
 
-      const settingsDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'dashboardConfig', 'main');
+      const settingsDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'dashboardConfig', 'main');
       unsubscribeSettingsSnapshot = onSnapshot(
         settingsDoc,
         (docSnap) => {
@@ -884,7 +981,7 @@
     window.cloudSavePhoto = async function (photoRecord) {
       if (!firebaseDb || !currentCloudUser) return false;
       try {
-        const photoDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos', photoRecord.id);
+        const photoDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos', photoRecord.id);
         await setDoc(photoDoc, {
           name: photoRecord.name,
           dataUrl: photoRecord.dataUrl,
@@ -901,7 +998,7 @@
     window.cloudDeletePhoto = async function (photoId) {
       if (!firebaseDb || !currentCloudUser) return;
       try {
-        const photoDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos', photoId);
+        const photoDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos', photoId);
         await deleteDoc(photoDoc);
       } catch (err) {
         console.warn('Failed to delete photo from cloud gallery:', err);
@@ -911,11 +1008,52 @@
     window.cloudSaveSettings = async function (settingsObj) {
       if (!firebaseDb || !currentCloudUser) return;
       try {
-        const settingsDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'dashboardConfig', 'main');
+        const settingsDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'dashboardConfig', 'main');
         await setDoc(settingsDoc, settingsObj, { merge: true });
       } catch (err) {
         console.warn('Failed to sync settings to cloud:', err);
       }
+    };
+
+    window.saveCloudSyncCredentials = async function () {
+      const roomKey = document.getElementById('syncRoomKeyInput')?.value || '';
+      const firebaseConfigStr = document.getElementById('customFirebaseConfigInput')?.value || '';
+
+      if (!sanitizeRoomKey(roomKey)) {
+        if (typeof showToast === 'function') showToast('Please enter a Sync Passphrase.', 'error');
+        return;
+      }
+
+      localStorage.setItem(CUSTOM_SYNC_STORAGE_KEY, JSON.stringify({ roomKey, firebaseConfigStr }));
+      await initCloudSync();
+
+      // Push existing local settings & local photos up to the newly connected room
+      if (firebaseDb && currentCloudUser) {
+        if (typeof window.cloudSaveSettings === 'function') {
+          await window.cloudSaveSettings(appSettings);
+        }
+        if (typeof getAllUserPhotosFromDB === 'function') {
+          const localPhotos = await getAllUserPhotosFromDB();
+          for (const p of localPhotos) {
+            if (p.dataUrl) await window.cloudSavePhoto(p);
+          }
+        }
+        if (typeof showToast === 'function') showToast('Connected! Syncing photos & settings across browsers.');
+      } else {
+        if (typeof showToast === 'function') showToast('Could not connect. Check your Firebase Config JSON.', 'error');
+      }
+    };
+
+    window.disconnectCloudSync = async function () {
+      localStorage.removeItem(CUSTOM_SYNC_STORAGE_KEY);
+      const roomInput = document.getElementById('syncRoomKeyInput');
+      const configInput = document.getElementById('customFirebaseConfigInput');
+      if (roomInput) roomInput.value = '';
+      if (configInput) configInput.value = '';
+      currentCloudUser = null;
+      firebaseDb = null;
+      await initCloudSync();
+      if (typeof showToast === 'function') showToast('Cloud sync disconnected.');
     };
 
     window.addEventListener('DOMContentLoaded', () => {
