@@ -100,19 +100,20 @@
         transform: scale(1) translate3d(0%, 0%, 0);
       }
       50% {
-        transform: scale(1.07) translate3d(-1.2%, -0.8%, 0);
+        transform: scale(1.1) translate3d(-1.5%, -1%, 0);
       }
       100% {
-        transform: scale(1.02) translate3d(1%, 0.6%, 0);
+        transform: scale(1.14) translate3d(1.2%, 0.8%, 0);
       }
     }
 
-    .ken-burns-enabled .bg-slide.active {
-      animation: kenBurnsPanZoom 32s ease-in-out infinite alternate;
+    .ken-burns-enabled .bg-slide.active,
+    .ken-burns-enabled .bg-slide.animating {
+      animation: kenBurnsPanZoom 18s ease-in-out infinite alternate;
     }
 
     .ken-burns-enabled .bg-slide.paused {
-      animation-play-state: paused;
+      animation-play-state: paused !important;
     }
 
     /* Dimming & Vignette Overlay */
@@ -177,8 +178,14 @@
     }
 
     /* Toggle Switch */
-    .toggle-checkbox:checked {
+    .toggle-checkbox:checked + .toggle-track {
       background-color: var(--accent-color);
+    }
+    .toggle-checkbox:checked ~ .toggle-dot {
+      transform: translateX(1.15rem);
+    }
+    .toggle-rss:checked ~ .toggle-dot {
+      transform: translateX(1rem);
     }
     .toggle-checkbox:checked + .toggle-dot {
       transform: translateX(1.15rem);
@@ -455,13 +462,24 @@
         <div class="flex items-center justify-between">
           <div>
             <h3 class="font-semibold text-white">Background Gallery</h3>
-            <p class="text-xs text-slate-400">Upload photos or drag & drop anywhere</p>
+            <p class="text-xs text-slate-400">Synced across devices & saved locally</p>
           </div>
           <button onclick="triggerPhotoUpload()"
             class="accent-bg text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Add Photos</span>
           </button>
+        </div>
+
+        <!-- Cloud Sync Status Banner -->
+        <div id="cloudSyncBanner" class="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="cloud" class="w-4 h-4 accent-text shrink-0"></i>
+            <span id="cloudSyncStatusText" class="text-slate-300 truncate">Connecting cross-device sync...</span>
+          </div>
+          <span id="cloudSyncBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300 shrink-0">
+            Syncing
+          </span>
         </div>
 
         <!-- Thumbnail Grid -->
@@ -499,7 +517,7 @@
             <span class="text-slate-200 text-xs font-medium">Shuffle Photo Order</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="shuffleToggle" onchange="toggleShuffle(this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -508,7 +526,7 @@
             <span class="text-slate-200 text-xs font-medium">Ken Burns Slow Pan & Zoom</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="kenBurnsToggle" checked onchange="toggleKenBurns(this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -546,7 +564,7 @@
             <span class="text-slate-200 text-xs font-medium">Show Seconds</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="showSecondsToggle" onchange="toggleShowSeconds(this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -555,7 +573,7 @@
             <span class="text-slate-200 text-xs font-medium">Compact Date Format</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="compactDateToggle" onchange="toggleCompactDate(this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -642,7 +660,7 @@
             <span class="text-slate-200 text-xs font-medium">Clock & Date</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="visClockToggle" checked onchange="toggleWidgetVisibility('clock', this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -651,7 +669,7 @@
             <span class="text-slate-200 text-xs font-medium">Live Weather</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="visWeatherToggle" checked onchange="toggleWidgetVisibility('weather', this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -660,7 +678,7 @@
             <span class="text-slate-200 text-xs font-medium">News RSS Feed</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="visNewsToggle" checked onchange="toggleWidgetVisibility('news', this.checked)" class="sr-only toggle-checkbox" />
-              <div class="w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
           </label>
@@ -725,17 +743,18 @@
 
         <!-- Backup / Reset -->
         <div class="space-y-2.5 pt-3 border-t border-white/10">
-          <h3 class="font-semibold text-white">Configuration Backup</h3>
+          <h3 class="font-semibold text-white">Portable Backup (Settings + Photos)</h3>
+          <p class="text-[11px] text-slate-400">Export your settings and uploaded gallery photos into a single file to move between browsers.</p>
           <div class="grid grid-cols-2 gap-2">
             <button onclick="exportConfigJson()"
               class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Export JSON</span>
+              <span>Export Bundle</span>
             </button>
             <button onclick="document.getElementById('importConfigInput').click()"
               class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Import JSON</span>
+              <span>Import Bundle</span>
             </button>
           </div>
 
@@ -750,8 +769,160 @@
   </aside>
 
   <!-- ===================================================================== -->
-  <!-- 8. APPLICATION LOGIC (IndexedDB, Slideshow, Weather, RSS, State)      -->
+  <!-- 8. APPLICATION LOGIC (Cloud Sync, IndexedDB, Slideshow, Weather, RSS) -->
   <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let firebaseApp = null;
+    let firebaseAuth = null;
+    let firebaseDb = null;
+    let currentCloudUser = null;
+    let unsubscribeGallerySnapshot = null;
+    let unsubscribeSettingsSnapshot = null;
+
+    function updateSyncBanner(text, badge, isReady = false) {
+      const textEl = document.getElementById('cloudSyncStatusText');
+      const badgeEl = document.getElementById('cloudSyncBadge');
+      if (textEl) textEl.textContent = text;
+      if (badgeEl) {
+        badgeEl.textContent = badge;
+        badgeEl.className = `text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 ${
+          isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+        }`;
+      }
+    }
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          updateSyncBanner('Local browser cache active (use Export Bundle to move)', 'Local Only', false);
+          return;
+        }
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        firebaseApp = initializeApp(firebaseConfig);
+        firebaseAuth = getAuth(firebaseApp);
+        firebaseDb = getFirestore(firebaseApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(firebaseAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(firebaseAuth);
+        }
+
+        onAuthStateChanged(firebaseAuth, (user) => {
+          currentCloudUser = user;
+          if (!user) return;
+          updateSyncBanner(`Cloud Gallery Synced (${user.uid})`, 'Synced', true);
+          subscribeToCloudGallery(user);
+          subscribeToCloudSettings(user);
+        });
+      } catch (err) {
+        console.warn('Cloud sync unavailable, falling back to local IndexedDB:', err);
+        updateSyncBanner('Local browser cache active (use Export Bundle to move)', 'Local Only', false);
+      }
+    }
+
+    function subscribeToCloudGallery(user) {
+      if (!firebaseDb || !user) return;
+      if (unsubscribeGallerySnapshot) unsubscribeGallerySnapshot();
+
+      const galleryCol = collection(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos');
+      unsubscribeGallerySnapshot = onSnapshot(
+        galleryCol,
+        async (snapshot) => {
+          const cloudPhotos = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.dataUrl) {
+              cloudPhotos.push({
+                id: docSnap.id,
+                name: data.name || 'Synced Photo',
+                url: data.dataUrl,
+                isCurated: false,
+                isCloudSynced: true,
+                createdAt: data.createdAt || 0,
+              });
+            }
+          });
+
+          cloudPhotos.sort((a, b) => b.createdAt - a.createdAt);
+          window.__cloudGalleryPhotos = cloudPhotos;
+
+          if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
+            await window.rebuildPhotoGalleryFromSources();
+          }
+        },
+        (error) => {
+          console.warn('Gallery snapshot listener warning:', error);
+        }
+      );
+    }
+
+    function subscribeToCloudSettings(user) {
+      if (!firebaseDb || !user) return;
+      if (unsubscribeSettingsSnapshot) unsubscribeSettingsSnapshot();
+
+      const settingsDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'dashboardConfig', 'main');
+      unsubscribeSettingsSnapshot = onSnapshot(
+        settingsDoc,
+        (docSnap) => {
+          if (docSnap.exists() && typeof window.applyRemoteSettings === 'function') {
+            window.applyRemoteSettings(docSnap.data());
+          }
+        },
+        (error) => {
+          console.warn('Settings snapshot listener warning:', error);
+        }
+      );
+    }
+
+    window.cloudSavePhoto = async function (photoRecord) {
+      if (!firebaseDb || !currentCloudUser) return false;
+      try {
+        const photoDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos', photoRecord.id);
+        await setDoc(photoDoc, {
+          name: photoRecord.name,
+          dataUrl: photoRecord.dataUrl,
+          createdAt: photoRecord.createdAt || Date.now(),
+          uploadedBy: currentCloudUser.uid,
+        });
+        return true;
+      } catch (err) {
+        console.warn('Failed to push photo to cloud gallery:', err);
+        return false;
+      }
+    };
+
+    window.cloudDeletePhoto = async function (photoId) {
+      if (!firebaseDb || !currentCloudUser) return;
+      try {
+        const photoDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'galleryPhotos', photoId);
+        await deleteDoc(photoDoc);
+      } catch (err) {
+        console.warn('Failed to delete photo from cloud gallery:', err);
+      }
+    };
+
+    window.cloudSaveSettings = async function (settingsObj) {
+      if (!firebaseDb || !currentCloudUser) return;
+      try {
+        const settingsDoc = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'dashboardConfig', 'main');
+        await setDoc(settingsDoc, settingsObj, { merge: true });
+      } catch (err) {
+        console.warn('Failed to sync settings to cloud:', err);
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudSync();
+    });
+  </script>
+
   <script>
     // =========================================================================
     // A. CURATED DEFAULT PHOTOS & RSS FEEDS
@@ -859,9 +1030,11 @@
     let isSlideshowPlaying = true;
     let cachedArticles = [];
     let resetConfirmPending = false;
+    let isApplyingRemoteSettings = false;
+    window.__cloudGalleryPhotos = [];
 
     // =========================================================================
-    // B. SETTINGS PERSISTENCE (localStorage)
+    // B. SETTINGS PERSISTENCE (localStorage + Cloud Sync)
     // =========================================================================
     function loadSettings() {
       try {
@@ -886,14 +1059,77 @@
       } catch (e) {
         console.warn('Could not persist settings to localStorage:', e);
       }
+      if (!isApplyingRemoteSettings && typeof window.cloudSaveSettings === 'function') {
+        window.cloudSaveSettings(appSettings);
+      }
     }
 
+    window.applyRemoteSettings = function (remoteData) {
+      if (!remoteData) return;
+      isApplyingRemoteSettings = true;
+      appSettings = {
+        ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+        ...remoteData,
+        visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(remoteData.visibleWidgets || {}) },
+        rssFeeds: Array.isArray(remoteData.rssFeeds) && remoteData.rssFeeds.length
+          ? remoteData.rssFeeds
+          : appSettings.rssFeeds,
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
+      } catch (_) {}
+      applyAllSettingsToUI();
+      if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
+        window.rebuildPhotoGalleryFromSources();
+      }
+      isApplyingRemoteSettings = false;
+    };
+
     // =========================================================================
-    // C. INDEXEDDB PHOTO STORAGE (Large Local Images)
+    // C. INDEXEDDB + CLOUD-READY IMAGE COMPRESSION & GALLERY CACHE
     // =========================================================================
     const DB_NAME = 'AmbientHorizonGalleryDB';
     const DB_VERSION = 1;
     const STORE_NAME = 'userPhotos';
+
+    function compressImageForGallery(file, maxDimension = 1920, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          let { width, height } = img;
+          if (width > maxDimension || height > maxDimension) {
+            if (width > height) {
+              height = Math.round((height * maxDimension) / width);
+              width = maxDimension;
+            } else {
+              width = Math.round((width * maxDimension) / height);
+              height = maxDimension;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Ensure payload stays comfortably below 850KB for cloud & JSON portability
+          let currentQuality = quality;
+          let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+          while (dataUrl.length > 850000 && currentQuality > 0.45) {
+            currentQuality -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+          }
+          resolve(dataUrl);
+        };
+        img.onerror = (err) => {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        };
+        img.src = objectUrl;
+      });
+    }
 
     function openGalleryDB() {
       return new Promise((resolve, reject) => {
@@ -920,9 +1156,11 @@
             const items = (req.result || []).map((item) => ({
               id: item.id,
               name: item.name,
-              url: URL.createObjectURL(item.blob),
+              url: item.dataUrl || (item.blob ? URL.createObjectURL(item.blob) : ''),
+              dataUrl: item.dataUrl || null,
               isCurated: false,
-            }));
+              createdAt: item.createdAt || 0,
+            })).filter((p) => p.url);
             resolve(items);
           };
           req.onerror = () => reject(req.error);
@@ -933,21 +1171,26 @@
       }
     }
 
-    async function saveUserPhotoToDB(file) {
+    async function saveUserPhotoToDB(file, existingRecord = null) {
       const db = await openGalleryDB();
-      const id = 'user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-      const cleanName = file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Photo';
+      const id = existingRecord?.id || ('user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+      const cleanName = existingRecord?.name || file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Photo';
+      const dataUrl = existingRecord?.dataUrl || await compressImageForGallery(file);
+      const createdAt = existingRecord?.createdAt || Date.now();
+
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
-        const record = { id, name: cleanName, blob: file, createdAt: Date.now() };
-        const req = store.add(record);
+        const record = { id, name: cleanName, dataUrl, createdAt };
+        const req = store.put(record);
         req.onsuccess = () => {
           resolve({
             id,
             name: cleanName,
-            url: URL.createObjectURL(file),
+            url: dataUrl,
+            dataUrl,
             isCurated: false,
+            createdAt,
           });
         };
         req.onerror = () => reject(req.error);
@@ -968,19 +1211,43 @@
     // =========================================================================
     // D. SLIDESHOW & PHOTO UPLOAD MANAGEMENT
     // =========================================================================
-    async function initPhotoGallery() {
-      const userPhotos = await getAllUserPhotosFromDB();
-      const activeCurated = CURATED_PHOTOS.filter((p) => !appSettings.hiddenCuratedIds.includes(p.id));
-      allPhotos = [...userPhotos, ...activeCurated];
+    window.rebuildPhotoGalleryFromSources = async function (preserveCurrentId = true) {
+      const previousPhotoId = allPhotos[currentSlideIndex]?.id;
+      const localUserPhotos = await getAllUserPhotosFromDB();
+      const cloudPhotos = Array.isArray(window.__cloudGalleryPhotos) ? window.__cloudGalleryPhotos : [];
 
-      // Ensure at least 1 photo exists
+      // Merge local IndexedDB photos & cloud-synced photos without duplicates
+      const mergedMap = new Map();
+      for (const p of localUserPhotos) {
+        mergedMap.set(p.id, p);
+      }
+      for (const cp of cloudPhotos) {
+        if (!mergedMap.has(cp.id)) {
+          mergedMap.set(cp.id, cp);
+          // Cache cloud photo into local IndexedDB for instant offline access
+          saveUserPhotoToDB(null, {
+            id: cp.id,
+            name: cp.name,
+            dataUrl: cp.url,
+            createdAt: cp.createdAt,
+          }).catch(() => {});
+        }
+      }
+
+      const mergedUserPhotos = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const activeCurated = CURATED_PHOTOS.filter((p) => !appSettings.hiddenCuratedIds.includes(p.id));
+      allPhotos = [...mergedUserPhotos, ...activeCurated];
+
       if (allPhotos.length === 0) {
         appSettings.hiddenCuratedIds = [];
         saveSettings();
         allPhotos = [...CURATED_PHOTOS];
       }
 
-      if (appSettings.shuffle && allPhotos.length > 1) {
+      if (preserveCurrentId && previousPhotoId) {
+        const foundIdx = allPhotos.findIndex((p) => p.id === previousPhotoId);
+        currentSlideIndex = foundIdx !== -1 ? foundIdx : 0;
+      } else if (appSettings.shuffle && allPhotos.length > 1) {
         currentSlideIndex = Math.floor(Math.random() * allPhotos.length);
       } else {
         currentSlideIndex = 0;
@@ -989,6 +1256,10 @@
       renderSlide(currentSlideIndex, true);
       renderGalleryThumbnails();
       restartSlideshowTimer();
+    };
+
+    async function initPhotoGallery() {
+      await window.rebuildPhotoGalleryFromSources(false);
     }
 
     function renderSlide(index, instant = false) {
@@ -999,10 +1270,26 @@
       const layerA = document.getElementById('slideLayerA');
       const layerB = document.getElementById('slideLayerB');
 
+      const triggerSlideTransition = (incoming, outgoing) => {
+        incoming.style.backgroundImage = `url("${photo.url}")`;
+        // Reset animation so each new slide starts a fresh pan & zoom cycle
+        incoming.classList.remove('active', 'animating');
+        void incoming.offsetWidth;
+        incoming.classList.add('active', 'animating');
+        incoming.classList.toggle('paused', !isSlideshowPlaying);
+
+        if (outgoing) {
+          outgoing.classList.remove('active');
+          setTimeout(() => {
+            if (!outgoing.classList.contains('active')) {
+              outgoing.classList.remove('animating');
+            }
+          }, 1900);
+        }
+      };
+
       if (instant) {
-        layerA.style.backgroundImage = `url("${photo.url}")`;
-        layerA.classList.add('active');
-        layerB.classList.remove('active');
+        triggerSlideTransition(layerA, layerB);
         activeSlideLayer = 'A';
       } else {
         const incoming = activeSlideLayer === 'A' ? layerB : layerA;
@@ -1011,15 +1298,11 @@
         // Preload image to avoid flash
         const img = new Image();
         img.onload = () => {
-          incoming.style.backgroundImage = `url("${photo.url}")`;
-          incoming.classList.add('active');
-          outgoing.classList.remove('active');
+          triggerSlideTransition(incoming, outgoing);
           activeSlideLayer = activeSlideLayer === 'A' ? 'B' : 'A';
         };
         img.onerror = () => {
-          incoming.style.backgroundImage = `url("${photo.url}")`;
-          incoming.classList.add('active');
-          outgoing.classList.remove('active');
+          triggerSlideTransition(incoming, outgoing);
           activeSlideLayer = activeSlideLayer === 'A' ? 'B' : 'A';
         };
         img.src = photo.url;
@@ -1081,11 +1364,16 @@
       }
 
       let addedCount = 0;
+      let cloudSyncedCount = 0;
       for (const file of files) {
         try {
           const saved = await saveUserPhotoToDB(file);
           allPhotos.unshift(saved);
           addedCount++;
+          if (typeof window.cloudSavePhoto === 'function') {
+            const synced = await window.cloudSavePhoto(saved);
+            if (synced) cloudSyncedCount++;
+          }
         } catch (err) {
           console.error('Failed saving photo:', err);
         }
@@ -1095,7 +1383,8 @@
         renderSlide(0);
         renderGalleryThumbnails();
         restartSlideshowTimer();
-        showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} to your gallery.`);
+        const syncMsg = cloudSyncedCount > 0 ? ' & synced across devices' : '';
+        showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} to gallery${syncMsg}.`);
       }
     }
 
@@ -1112,6 +1401,9 @@
         }
       } else {
         await deleteUserPhotoFromDB(id);
+        if (typeof window.cloudDeletePhoto === 'function') {
+          window.cloudDeletePhoto(id);
+        }
       }
 
       const removedIdx = allPhotos.findIndex((p) => p.id === id);
@@ -1518,8 +1810,8 @@
                   : ''
               }
               <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" ${feed.enabled ? 'checked' : ''} onchange="toggleRssFeedEnabled('${feed.id}', this.checked)" class="sr-only toggle-checkbox" />
-                <div class="w-9 h-5 bg-white/15 rounded-full transition"></div>
+                <input type="checkbox" ${feed.enabled ? 'checked' : ''} onchange="toggleRssFeedEnabled('${feed.id}', this.checked)" class="sr-only toggle-checkbox toggle-rss" />
+                <div class="toggle-track w-9 h-5 bg-white/15 rounded-full transition"></div>
                 <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
               </label>
             </div>
@@ -1738,6 +2030,17 @@
       appSettings.kenBurns = checked;
       saveSettings();
       applyAllSettingsToUI();
+
+      // Restart animation cleanly on the active slide when toggled on
+      if (checked) {
+        const activeLayer = activeSlideLayer === 'A'
+          ? document.getElementById('slideLayerA')
+          : document.getElementById('slideLayerB');
+        activeLayer.classList.remove('animating');
+        void activeLayer.offsetWidth;
+        activeLayer.classList.add('animating');
+        activeLayer.classList.toggle('paused', !isSlideshowPlaying);
+      }
     }
 
     function updateGreetingSetting(val) {
@@ -1820,6 +2123,8 @@
     function toggleSettingsDrawer(open) {
       const drawer = document.getElementById('settingsDrawer');
       const backdrop = document.getElementById('settingsBackdrop');
+      if (!drawer || !backdrop) return;
+
       if (open) {
         drawer.classList.remove('translate-x-full');
         backdrop.classList.remove('opacity-0', 'pointer-events-none');
@@ -1833,6 +2138,7 @@
       document.querySelectorAll('.settings-tab-panel').forEach((panel) => {
         panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
       });
+
       document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
         const active = btn.dataset.tab === tabName;
         btn.classList.toggle('bg-white/15', active);
@@ -1843,85 +2149,139 @@
 
     function toggleZenMode() {
       document.body.classList.toggle('zen-mode');
-      const isZen = document.body.classList.contains('zen-mode');
-      if (isZen) {
-        toggleSettingsDrawer(false);
-        showToast('Zen Mode enabled. Press Z or click top-right to return.');
+    }
+
+    async function exportConfigJson() {
+      try {
+        const userPhotos = await getAllUserPhotosFromDB();
+        const portablePhotos = userPhotos
+          .filter((p) => p.dataUrl || (p.url && p.url.startsWith('data:')))
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            dataUrl: p.dataUrl || p.url,
+            createdAt: p.createdAt || Date.now(),
+          }));
+
+        const bundle = {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          settings: appSettings,
+          photos: portablePhotos,
+        };
+
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ambient-horizon-bundle-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast(`Exported settings + ${portablePhotos.length} photo(s).`);
+      } catch (err) {
+        console.error('Export failed:', err);
+        showToast('Failed to export bundle.', 'error');
       }
     }
 
-    function exportConfigJson() {
-      const blob = new Blob([JSON.stringify(appSettings, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ambient-horizon-config-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Dashboard configuration exported.');
-    }
-
-    function importConfigJson(file) {
+    async function handleImportConfigFile(file) {
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const imported = JSON.parse(e.target.result);
-          appSettings = {
-            ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-            ...imported,
-            visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(imported.visibleWidgets || {}) },
-          };
-          saveSettings();
-          applyAllSettingsToUI();
-          initPhotoGallery();
-          fetchWeather();
-          fetchNewsFeeds();
-          showToast('Configuration imported successfully.');
-        } catch (err) {
-          showToast('Invalid configuration JSON file.', 'error');
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const importedSettings = parsed.settings || parsed;
+
+        appSettings = {
+          ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+          ...importedSettings,
+          visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(importedSettings.visibleWidgets || {}) },
+          rssFeeds: Array.isArray(importedSettings.rssFeeds) && importedSettings.rssFeeds.length
+            ? importedSettings.rssFeeds
+            : JSON.parse(JSON.stringify(DEFAULT_RSS_FEEDS)),
+        };
+        saveSettings();
+
+        let importedPhotosCount = 0;
+        if (Array.isArray(parsed.photos)) {
+          for (const photo of parsed.photos) {
+            if (photo && photo.dataUrl) {
+              const saved = await saveUserPhotoToDB(null, {
+                id: photo.id || ('user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
+                name: photo.name || 'Imported Photo',
+                dataUrl: photo.dataUrl,
+                createdAt: photo.createdAt || Date.now(),
+              });
+              importedPhotosCount++;
+              if (typeof window.cloudSavePhoto === 'function') {
+                await window.cloudSavePhoto(saved);
+              }
+            }
+          }
         }
-      };
-      reader.readAsText(file);
+
+        applyAllSettingsToUI();
+        await window.rebuildPhotoGalleryFromSources(false);
+        fetchWeather();
+        fetchNewsFeeds();
+        showToast(`Imported settings${importedPhotosCount ? ` + ${importedPhotosCount} photo(s)` : ''}.`);
+      } catch (err) {
+        console.error('Import failed:', err);
+        showToast('Invalid JSON backup file.', 'error');
+      }
     }
 
     function handleResetDefaults() {
       const btn = document.getElementById('resetDefaultsBtn');
       if (!resetConfirmPending) {
         resetConfirmPending = true;
-        btn.textContent = 'Click again to confirm reset';
-        btn.classList.add('bg-rose-500/35');
+        btn.textContent = 'Click Again to Confirm Full Reset';
+        btn.classList.add('bg-rose-500/40', 'text-white');
         setTimeout(() => {
           resetConfirmPending = false;
-          btn.textContent = 'Reset All Settings to Defaults';
-          btn.classList.remove('bg-rose-500/35');
+          if (btn) {
+            btn.textContent = 'Reset All Settings to Defaults';
+            btn.classList.remove('bg-rose-500/40', 'text-white');
+          }
         }, 4000);
         return;
       }
 
       resetConfirmPending = false;
       btn.textContent = 'Reset All Settings to Defaults';
-      btn.classList.remove('bg-rose-500/35');
+      btn.classList.remove('bg-rose-500/40', 'text-white');
 
       appSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
       saveSettings();
       applyAllSettingsToUI();
-      initPhotoGallery();
+      window.rebuildPhotoGalleryFromSources(false);
       fetchWeather();
       fetchNewsFeeds();
       showToast('All settings restored to defaults.');
     }
 
+    // =========================================================================
+    // J. UTILITIES (Toasts, Escaping, Relative Time)
+    // =========================================================================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
+      if (!container) return;
+
       const toast = document.createElement('div');
-      const borderClass = type === 'error' ? 'border-rose-400/40' : 'border-white/20';
-      toast.className = `glass-panel ${borderClass} rounded-2xl px-4 py-2.5 text-xs font-medium text-white shadow-xl flex items-center justify-center gap-2 transition-all duration-300 opacity-0 -translate-y-2`;
+      const isError = type === 'error';
+      toast.className = `pointer-events-auto glass-panel rounded-2xl px-4 py-3 text-xs font-medium text-white flex items-center gap-2.5 shadow-xl border ${
+        isError ? 'border-rose-500/40 bg-rose-950/80' : 'border-white/20 bg-slate-900/85'
+      } transition-all duration-300 opacity-0 -translate-y-2`;
+
       toast.innerHTML = `
-        <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-400' : 'accent-bg'}"></span>
-        <span>${escapeHtml(message)}</span>
+        <i data-lucide="${isError ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 ${isError ? 'text-rose-400' : 'accent-text'} shrink-0"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
       `;
+
       container.appendChild(toast);
+      lucide.createIcons();
 
       requestAnimationFrame(() => {
         toast.classList.remove('opacity-0', '-translate-y-2');
@@ -1930,67 +2290,68 @@
       setTimeout(() => {
         toast.classList.add('opacity-0', '-translate-y-2');
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 3400);
     }
 
-    // =========================================================================
-    // J. UTILITY HELPERS
-    // =========================================================================
     function escapeHtml(str) {
-      return String(str || '')
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function stripHtml(html) {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      return (tmp.textContent || tmp.innerText || '').trim();
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || '').trim();
     }
 
     function formatRelativeTime(dateInput) {
-      const date = new Date(dateInput);
-      if (isNaN(date.getTime())) return 'Recent';
-      const diffSec = Math.max(1, Math.floor((Date.now() - date.getTime()) / 1000));
-      if (diffSec < 60) return 'Just now';
-      const diffMin = Math.floor(diffSec / 60);
-      if (diffMin < 60) return `${diffMin}m ago`;
-      const diffHr = Math.floor(diffMin / 60);
-      if (diffHr < 24) return `${diffHr}h ago`;
-      const diffDay = Math.floor(diffHr / 24);
-      return `${diffDay}d ago`;
+      const ts = new Date(dateInput).getTime();
+      if (isNaN(ts)) return 'Recent';
+      const diffMins = Math.max(1, Math.floor((Date.now() - ts) / 60000));
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays}d ago`;
     }
 
     // =========================================================================
-    // K. GLOBAL EVENT LISTENERS & INITIALIZATION
+    // K. EVENT LISTENERS, DRAG & DROP, KEYBOARD SHORTCUTS & BOOTSTRAP
     // =========================================================================
-    function setupEventListeners() {
-      // File picker upload
-      document.getElementById('photoFileInput').addEventListener('change', (e) => {
-        if (e.target.files?.length) {
-          handleFilesUpload(e.target.files);
-          e.target.value = '';
-        }
-      });
+    function initEventListeners() {
+      // File inputs
+      const photoInput = document.getElementById('photoFileInput');
+      if (photoInput) {
+        photoInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+          }
+        });
+      }
 
-      // Import JSON config
-      document.getElementById('importConfigInput').addEventListener('change', (e) => {
-        if (e.target.files?.[0]) {
-          importConfigJson(e.target.files[0]);
-          e.target.value = '';
-        }
-      });
+      const importInput = document.getElementById('importConfigInput');
+      if (importInput) {
+        importInput.addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            handleImportConfigFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+      }
 
-      // Global Drag & Drop Photo Upload
-      let dragCounter = 0;
+      // Window-wide Drag & Drop for Photos
+      let dragDepth = 0;
       const dropOverlay = document.getElementById('dropZoneOverlay');
 
       window.addEventListener('dragenter', (e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
-          dragCounter++;
+          dragDepth++;
           dropOverlay.classList.remove('hidden');
           dropOverlay.classList.add('flex');
         }
@@ -2004,9 +2365,8 @@
 
       window.addEventListener('dragleave', (e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
-          dragCounter--;
-          if (dragCounter <= 0) {
-            dragCounter = 0;
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
             dropOverlay.classList.add('hidden');
             dropOverlay.classList.remove('flex');
           }
@@ -2015,7 +2375,7 @@
 
       window.addEventListener('drop', (e) => {
         e.preventDefault();
-        dragCounter = 0;
+        dragDepth = 0;
         dropOverlay.classList.add('hidden');
         dropOverlay.classList.remove('flex');
         if (e.dataTransfer?.files?.length) {
@@ -2023,48 +2383,47 @@
         }
       });
 
-      // Keyboard Shortcuts (Ignore when typing in inputs)
+      // Keyboard Shortcuts (ignored when typing in inputs)
       window.addEventListener('keydown', (e) => {
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-        if (e.key === 's' || e.key === 'S') {
-          const drawer = document.getElementById('settingsDrawer');
-          const isOpen = !drawer.classList.contains('translate-x-full');
-          toggleSettingsDrawer(!isOpen);
-        } else if (e.key === 'z' || e.key === 'Z') {
-          toggleZenMode();
-        } else if (e.key === 'Escape') {
-          toggleSettingsDrawer(false);
-          if (document.body.classList.contains('zen-mode')) {
-            document.body.classList.remove('zen-mode');
-          }
-        } else if (e.key === 'ArrowRight') {
+        if (e.key === 'ArrowRight') {
           nextSlide();
         } else if (e.key === 'ArrowLeft') {
           prevSlide();
+        } else if (e.key.toLowerCase() === 'z') {
+          toggleZenMode();
+        } else if (e.key.toLowerCase() === 's') {
+          const drawer = document.getElementById('settingsDrawer');
+          const isOpen = !drawer.classList.contains('translate-x-full');
+          toggleSettingsDrawer(!isOpen);
+        } else if (e.key === 'Escape') {
+          toggleSettingsDrawer(false);
         }
       });
     }
 
-    // Boot Application
-    window.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-      setupEventListeners();
-      applyAllSettingsToUI();
-      initPhotoGallery();
+    // Main App Entry Point
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        lucide.createIcons();
+        applyAllSettingsToUI();
+        initEventListeners();
+        await initPhotoGallery();
 
-      // Start Live Clock
-      updateClockWidget();
-      setInterval(updateClockWidget, 1000);
+        // Start 1-second clock loop
+        updateClockWidget();
+        setInterval(updateClockWidget, 1000);
 
-      // Fetch Weather & Refresh Every 20 Minutes
-      fetchWeather();
-      setInterval(fetchWeather, 20 * 60 * 1000);
-
-      // Fetch RSS News & Refresh Every 15 Minutes
-      fetchNewsFeeds();
-      setInterval(fetchNewsFeeds, 15 * 60 * 1000);
+        // Fetch initial Weather & News, then refresh periodically
+        fetchWeather();
+        fetchNewsFeeds();
+        setInterval(fetchWeather, 20 * 60 * 1000);
+        setInterval(() => fetchNewsFeeds(false), 15 * 60 * 1000);
+      } catch (err) {
+        console.error('Dashboard initialization error:', err);
+      }
     });
   </script>
 </body>
