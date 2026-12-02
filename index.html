@@ -1,11 +1,2622 @@
-{
-"apiKey":
-"AIzaSyBURoFDsyAY8A0YPd3baQXc4JfPqHbtvC8",
-"authDomain": "ambdash3.firebaseapp.com",
-"projectId": "ambdash3",
-"storageBucket": "ambdash3.firebasestorage.app",
-"messagingSenderId": "334736833220",
-"appId":
-"1:334736833220:web:1235d33634744d95e6e791",
-"measurementId": "G-9EFLWLRRQM"
-}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambient Horizon — Customizable Dashboard</title>
+
+  <!-- Google Fonts: Inter, Playfair Display, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.42);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-blur: 18px;
+      --accent-color: #38bdf8;
+      --dim-opacity: 0.35;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Glassmorphism Surface */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: background 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease, transform 0.3s ease, opacity 0.35s ease;
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: all 0.2s ease;
+    }
+
+    .glass-pill:hover {
+      background: rgba(30, 41, 59, 0.65);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Background Slideshow & Ken Burns */
+    .bg-slide {
+      position: absolute;
+      inset: -3%;
+      width: 106%;
+      height: 106%;
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      transition: opacity 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform, opacity;
+    }
+
+    .bg-slide.active {
+      opacity: 1;
+    }
+
+    @keyframes kenBurnsPanZoom {
+      0% {
+        transform: scale(1) translate3d(0%, 0%, 0);
+      }
+      50% {
+        transform: scale(1.1) translate3d(-1.5%, -1%, 0);
+      }
+      100% {
+        transform: scale(1.14) translate3d(1.2%, 0.8%, 0);
+      }
+    }
+
+    .ken-burns-enabled .bg-slide.active,
+    .ken-burns-enabled .bg-slide.animating {
+      animation: kenBurnsPanZoom 18s ease-in-out infinite alternate;
+    }
+
+    .ken-burns-enabled .bg-slide.paused {
+      animation-play-state: paused !important;
+    }
+
+    /* Dimming & Vignette Overlay */
+    .bg-vignette {
+      background: radial-gradient(circle at center, transparent 25%, rgba(0, 0, 0, 0.55) 100%),
+                  linear-gradient(to top, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.15) 45%, rgba(0, 0, 0, 0.35) 100%);
+    }
+
+    /* Custom Scrollbar for News Feed & Settings Drawer */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 999px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* Accent Helpers */
+    .accent-text {
+      color: var(--accent-color);
+    }
+
+    .accent-bg {
+      background-color: var(--accent-color);
+    }
+
+    .accent-border {
+      border-color: var(--accent-color);
+    }
+
+    /* Range Input Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.15);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+      border: 2px solid #ffffff;
+    }
+
+    /* Toggle Switch */
+    .toggle-checkbox:checked + .toggle-track {
+      background-color: var(--accent-color);
+    }
+    .toggle-checkbox:checked ~ .toggle-dot {
+      transform: translateX(1.15rem);
+    }
+    .toggle-rss:checked ~ .toggle-dot {
+      transform: translateX(1rem);
+    }
+    .toggle-checkbox:checked + .toggle-dot {
+      transform: translateX(1.15rem);
+    }
+
+    /* Zen Mode Fade */
+    body.zen-mode .ui-chrome {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    body.zen-mode #zenExitPill {
+      opacity: 0.35;
+      pointer-events: auto;
+    }
+
+    body.zen-mode #zenExitPill:hover {
+      opacity: 1;
+    }
+
+    /* Text Shadow for Crisp Readability over Bright Photos */
+    .hero-text-shadow {
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body class="relative min-h-screen w-full overflow-x-hidden select-none">
+
+  <!-- ===================================================================== -->
+  <!-- 1. BACKGROUND SLIDESHOW LAYER                                         -->
+  <!-- ===================================================================== -->
+  <div id="slideshowContainer" class="fixed inset-0 z-0 overflow-hidden ken-burns-enabled">
+    <div id="slideLayerA" class="bg-slide active"></div>
+    <div id="slideLayerB" class="bg-slide"></div>
+    <!-- Adjustable Dim Overlay -->
+    <div id="bgDimLayer" class="fixed inset-0 bg-black pointer-events-none transition-opacity duration-300" style="opacity: 0.35;"></div>
+    <!-- Subtle Atmospheric Vignette -->
+    <div class="fixed inset-0 bg-vignette pointer-events-none"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. DRAG & DROP PHOTO UPLOAD OVERLAY                                   -->
+  <!-- ===================================================================== -->
+  <div id="dropZoneOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-6 transition-opacity">
+    <div class="border-2 border-dashed accent-border rounded-3xl p-10 sm:p-14 max-w-lg w-full text-center bg-slate-900/60 shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center mx-auto mb-5 accent-text">
+        <i data-lucide="image-plus" class="w-8 h-8"></i>
+      </div>
+      <h2 class="text-2xl font-semibold text-white mb-2">Drop Photos to Add to Gallery</h2>
+      <p class="text-slate-300 text-sm">Supports JPG, PNG, WebP, and AVIF. Saved locally in your browser via IndexedDB.</p>
+    </div>
+  </div>
+
+  <!-- Hidden Multi-File Input -->
+  <input type="file" id="photoFileInput" accept="image/*" multiple class="hidden" />
+  <input type="file" id="importConfigInput" accept="application/json" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- 3. TOAST NOTIFICATION BANNER                                          -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. ZEN MODE FLOATING EXIT BUTTON (Visible when UI hidden)             -->
+  <!-- ===================================================================== -->
+  <button id="zenExitPill" onclick="toggleZenMode()" title="Exit Zen Mode (Z)"
+    class="fixed top-5 right-5 z-40 glass-pill rounded-full px-4 py-2 text-xs font-medium text-white flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300 cursor-pointer">
+    <i data-lucide="eye" class="w-3.5 h-3.5 accent-text"></i>
+    <span>Show Dashboard</span>
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- 5. TOP UTILITY BAR (Slideshow Controls, Zen Mode, Settings Trigger)   -->
+  <!-- ===================================================================== -->
+  <header class="ui-chrome fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 sm:px-7 py-4 pointer-events-none transition-all duration-300">
+    <!-- Left: Subtle Photo Caption & Quick Upload -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <div class="glass-pill rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs text-slate-200 max-w-[210px] sm:max-w-xs">
+        <i data-lucide="image" class="w-3.5 h-3.5 accent-text shrink-0"></i>
+        <span id="currentPhotoLabel" class="truncate font-medium">Alpine Dawn</span>
+        <span id="photoCounterBadge" class="text-[11px] text-slate-400 shrink-0">1/4</span>
+      </div>
+      <button onclick="triggerPhotoUpload()" title="Upload Background Photos"
+        class="glass-pill rounded-full p-2 text-slate-200 hover:text-white cursor-pointer" aria-label="Upload Photos">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <!-- Right: Slideshow Transport + Zen Mode + Settings -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <!-- Slideshow Controls Pill -->
+      <div class="glass-pill rounded-full px-2 py-1 flex items-center gap-1">
+        <button onclick="prevSlide()" title="Previous Photo (Left Arrow)"
+          class="p-1.5 rounded-full hover:bg-white/10 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Previous Slide">
+          <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="playPauseBtn" onclick="toggleSlideshowPlay()" title="Pause / Resume Slideshow"
+          class="p-1.5 rounded-full hover:bg-white/10 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Pause or Play Slideshow">
+          <i id="playPauseIcon" data-lucide="pause" class="w-3.5 h-3.5"></i>
+        </button>
+        <button onclick="nextSlide()" title="Next Photo (Right Arrow)"
+          class="p-1.5 rounded-full hover:bg-white/10 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Next Slide">
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Zen Mode Toggle -->
+      <button onclick="toggleZenMode()" title="Zen Mode — Hide UI (Z)"
+        class="glass-pill rounded-full p-2.5 text-slate-200 hover:text-white cursor-pointer" aria-label="Toggle Zen Mode">
+        <i data-lucide="eye-off" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Settings Drawer Toggle -->
+      <button id="openSettingsBtn" onclick="toggleSettingsDrawer(true)" title="Customize Dashboard (S)"
+        class="glass-pill rounded-full px-3.5 py-2 text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 accent-text"></i>
+        <span class="hidden sm:inline">Customize</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 6. MAIN ADAPTIVE WIDGET STAGE                                         -->
+  <!-- ===================================================================== -->
+  <main id="dashboardStage" class="ui-chrome relative z-10 min-h-screen w-full px-4 sm:px-8 pt-20 pb-7 flex flex-col justify-end transition-all duration-300">
+    <!-- Dynamic Layout Grid populated/styled via JS layout presets -->
+    <div id="widgetsContainer" class="w-full max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+
+      <!-- LEFT / PRIMARY COLUMN: CLOCK & WEATHER -->
+      <div id="primaryWidgetsCol" class="flex flex-col gap-4 w-full lg:max-w-xl">
+
+        <!-- TIME & DATE WIDGET -->
+        <section id="clockWidget" class="transition-all duration-300">
+          <p id="greetingText" class="text-sm sm:text-base font-medium tracking-wide uppercase text-slate-200/90 mb-1 hero-text-shadow flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full accent-bg"></span>
+            <span id="greetingContent">Good Morning</span>
+          </p>
+          <div id="clockDisplay" class="text-6xl sm:text-7xl md:text-8xl font-semibold tracking-tight text-white leading-none hero-text-shadow tabular-nums">
+            08:16
+          </div>
+          <p id="dateDisplay" class="text-base sm:text-lg text-slate-200/90 font-normal mt-2.5 hero-text-shadow">
+            Sunday, November 29, 2026
+          </p>
+        </section>
+
+        <!-- LIVE WEATHER WIDGET -->
+        <section id="weatherWidget" class="glass-panel rounded-2xl p-4 sm:p-5 w-full transition-all duration-300">
+          <div class="flex items-start justify-between gap-4">
+            <!-- Current Temp & Condition -->
+            <div class="flex items-center gap-3.5">
+              <div id="weatherMainIcon" class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center accent-text shrink-0">
+                <i data-lucide="sun" class="w-7 h-7"></i>
+              </div>
+              <div>
+                <div class="flex items-baseline gap-2">
+                  <span id="weatherTemp" class="text-3xl sm:text-4xl font-semibold text-white tabular-nums">--°</span>
+                  <span id="weatherCondition" class="text-sm font-medium text-slate-200">Loading...</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-slate-300 mt-0.5">
+                  <i data-lucide="map-pin" class="w-3 h-3 accent-text"></i>
+                  <span id="weatherLocationName">New York, NY</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metrics: H/L, Humidity, Wind -->
+            <div class="text-right text-xs text-slate-300 space-y-1 shrink-0">
+              <div id="weatherHighLow" class="font-medium text-slate-100">H: --° · L: --°</div>
+              <div class="flex items-center justify-end gap-2.5 text-slate-300/90">
+                <span title="Humidity" class="flex items-center gap-1">
+                  <i data-lucide="droplets" class="w-3 h-3 accent-text"></i>
+                  <span id="weatherHumidity">--%</span>
+                </span>
+                <span title="Wind Speed" class="flex items-center gap-1">
+                  <i data-lucide="wind" class="w-3 h-3 accent-text"></i>
+                  <span id="weatherWind">--</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-Day Mini Forecast -->
+          <div id="weatherForecastGrid" class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/10 text-xs">
+            <div class="rounded-xl bg-white/5 px-2.5 py-2 flex items-center justify-between">
+              <span class="text-slate-300 font-medium">Mon</span>
+              <span class="text-slate-100 font-semibold">--° / --°</span>
+            </div>
+            <div class="rounded-xl bg-white/5 px-2.5 py-2 flex items-center justify-between">
+              <span class="text-slate-300 font-medium">Tue</span>
+              <span class="text-slate-100 font-semibold">--° / --°</span>
+            </div>
+            <div class="rounded-xl bg-white/5 px-2.5 py-2 flex items-center justify-between">
+              <span class="text-slate-300 font-medium">Wed</span>
+              <span class="text-slate-100 font-semibold">--° / --°</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT / SECONDARY COLUMN: NEWS RSS FEED WIDGET -->
+      <section id="newsWidget" class="glass-panel rounded-2xl p-4 sm:p-5 w-full lg:w-[440px] xl:w-[480px] flex flex-col max-h-[430px] transition-all duration-300">
+        <!-- Header & Feed Selector -->
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="rss" class="w-4 h-4 accent-text shrink-0"></i>
+            <select id="quickFeedSelector" onchange="handleQuickFeedChange(this.value)"
+              class="bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer truncate pr-2">
+              <option value="all" class="bg-slate-900 text-white">All Active Feeds</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="newsStatusBadge" class="text-[11px] text-slate-400 hidden sm:inline">Live</span>
+            <button id="refreshNewsBtn" onclick="fetchNewsFeeds(true)" title="Refresh News Feed"
+              class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer" aria-label="Refresh News">
+              <i id="refreshNewsIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Headline Cards List -->
+        <div id="newsFeedList" class="mt-3 space-y-2.5 overflow-y-auto custom-scroll pr-1 flex-1">
+          <!-- Populated dynamically -->
+          <div class="py-10 text-center text-xs text-slate-400">Fetching latest headlines...</div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 7. SLIDE-OUT GLASSMORPHIC SETTINGS DRAWER                             -->
+  <!-- ===================================================================== -->
+  <div id="settingsBackdrop" onclick="toggleSettingsDrawer(false)"
+    class="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <aside id="settingsDrawer"
+    class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-slate-950/85 backdrop-blur-2xl border-l border-white/15 shadow-2xl translate-x-full transition-transform duration-300 flex flex-col">
+
+    <!-- Drawer Header -->
+    <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <i data-lucide="sparkles" class="w-5 h-5 accent-text"></i>
+        <h2 class="text-base font-semibold text-white">Dashboard Studio</h2>
+      </div>
+      <button onclick="toggleSettingsDrawer(false)" class="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer" aria-label="Close Settings">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="grid grid-cols-4 gap-1 px-4 py-2.5 border-b border-white/10 bg-white/[0.02] shrink-0 text-xs font-medium">
+      <button onclick="switchSettingsTab('gallery')" data-tab="gallery" class="settings-tab-btn py-2 px-2 rounded-xl text-center transition cursor-pointer bg-white/15 text-white">
+        Gallery
+      </button>
+      <button onclick="switchSettingsTab('widgets')" data-tab="widgets" class="settings-tab-btn py-2 px-2 rounded-xl text-center transition cursor-pointer text-slate-400 hover:text-white">
+        Widgets
+      </button>
+      <button onclick="switchSettingsTab('news')" data-tab="news" class="settings-tab-btn py-2 px-2 rounded-xl text-center transition cursor-pointer text-slate-400 hover:text-white">
+        News RSS
+      </button>
+      <button onclick="switchSettingsTab('layout')" data-tab="layout" class="settings-tab-btn py-2 px-2 rounded-xl text-center transition cursor-pointer text-slate-400 hover:text-white">
+        Style
+      </button>
+    </div>
+
+    <!-- Scrollable Tab Contents -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-6 space-y-6 text-sm">
+
+      <!-- TAB 1: PHOTO GALLERY -->
+      <div id="tab-gallery" class="settings-tab-panel space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-semibold text-white">Background Gallery</h3>
+            <p class="text-xs text-slate-400">Synced across devices & saved locally</p>
+          </div>
+          <button onclick="triggerPhotoUpload()"
+            class="accent-bg text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Add Photos</span>
+          </button>
+        </div>
+
+        <!-- Cloud Sync Status Banner -->
+        <div id="cloudSyncBanner" class="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="cloud" class="w-4 h-4 accent-text shrink-0"></i>
+            <span id="cloudSyncStatusText" class="text-slate-300 truncate">Connecting cross-device sync...</span>
+          </div>
+          <span id="cloudSyncBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300 shrink-0">
+            Syncing
+          </span>
+        </div>
+
+        <!-- Thumbnail Grid -->
+        <div id="galleryThumbnailsGrid" class="grid grid-cols-3 gap-2.5 max-h-60 overflow-y-auto custom-scroll pr-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Slideshow Interval -->
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300 font-medium">Slide Interval</span>
+            <span id="intervalValueLabel" class="accent-text font-semibold">20s</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button onclick="setSlideInterval(5)" data-interval="5" class="interval-btn py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-xs font-medium text-slate-300 cursor-pointer">5s</button>
+            <button onclick="setSlideInterval(10)" data-interval="10" class="interval-btn py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-xs font-medium text-slate-300 cursor-pointer">10s</button>
+            <button onclick="setSlideInterval(20)" data-interval="20" class="interval-btn py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-xs font-medium text-slate-300 cursor-pointer">20s</button>
+            <button onclick="setSlideInterval(30)" data-interval="30" class="interval-btn py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-xs font-medium text-slate-300 cursor-pointer">30s</button>
+            <button onclick="setSlideInterval(60)" data-interval="60" class="interval-btn py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-xs font-medium text-slate-300 cursor-pointer">60s</button>
+          </div>
+        </div>
+
+        <!-- Background Dimming Slider -->
+        <div class="space-y-2">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300 font-medium">Background Dim Overlay</span>
+            <span id="dimValueLabel" class="accent-text font-semibold">35%</span>
+          </div>
+          <input type="range" id="dimOpacitySlider" min="0" max="80" value="35" oninput="updateDimOpacity(this.value)" class="w-full" />
+        </div>
+
+        <!-- Toggles: Shuffle & Ken Burns -->
+        <div class="space-y-3 pt-2 border-t border-white/10">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Shuffle Photo Order</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="shuffleToggle" onchange="toggleShuffle(this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Ken Burns Slow Pan & Zoom</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="kenBurnsToggle" checked onchange="toggleKenBurns(this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- TAB 2: CLOCK & WEATHER WIDGETS -->
+      <div id="tab-widgets" class="settings-tab-panel hidden space-y-6">
+        <!-- Clock Settings -->
+        <div class="space-y-3.5">
+          <h3 class="font-semibold text-white flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 accent-text"></i>
+            <span>Time & Greeting</span>
+          </h3>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Custom Greeting / Name (leave blank for time-of-day)</label>
+            <input type="text" id="customGreetingInput" placeholder="e.g., Welcome back, Alex"
+              oninput="updateGreetingSetting(this.value)"
+              class="w-full bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setClockFormat(false)" id="btn12Hour" class="py-2 rounded-xl bg-white/10 text-xs font-medium text-white cursor-pointer">12-Hour (AM/PM)</button>
+            <button onclick="setClockFormat(true)" id="btn24Hour" class="py-2 rounded-xl bg-white/5 text-xs font-medium text-slate-400 cursor-pointer">24-Hour</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button onclick="setClockFont('sans')" data-font="sans" class="font-style-btn py-2 rounded-xl bg-white/10 text-xs font-sans text-white cursor-pointer">Modern Sans</button>
+            <button onclick="setClockFont('serif')" data-font="serif" class="font-style-btn py-2 rounded-xl bg-white/5 text-xs font-serif text-slate-400 cursor-pointer">Editorial</button>
+            <button onclick="setClockFont('mono')" data-font="mono" class="font-style-btn py-2 rounded-xl bg-white/5 text-xs font-mono text-slate-400 cursor-pointer">Monospace</button>
+          </div>
+
+          <label class="flex items-center justify-between cursor-pointer pt-1">
+            <span class="text-slate-200 text-xs font-medium">Show Seconds</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="showSecondsToggle" onchange="toggleShowSeconds(this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Compact Date Format</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="compactDateToggle" onchange="toggleCompactDate(this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Weather Settings -->
+        <div class="space-y-3.5 pt-4 border-t border-white/10">
+          <h3 class="font-semibold text-white flex items-center gap-2">
+            <i data-lucide="cloud-sun" class="w-4 h-4 accent-text"></i>
+            <span>Weather Location & Units</span>
+          </h3>
+
+          <div class="flex gap-2">
+            <input type="text" id="citySearchInput" placeholder="Search city (e.g., Tokyo, London)..."
+              onkeydown="if(event.key==='Enter') searchWeatherCity()"
+              class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+            <button onclick="searchWeatherCity()"
+              class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition cursor-pointer">
+              Search
+            </button>
+          </div>
+
+          <div id="citySearchResults" class="space-y-1 hidden"></div>
+
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="useGeolocationWeather()"
+              class="flex-1 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="navigation" class="w-3.5 h-3.5 accent-text"></i>
+              <span>Use My Location</span>
+            </button>
+
+            <div class="flex rounded-xl bg-white/5 p-0.5 border border-white/10">
+              <button onclick="setTempUnit('fahrenheit')" id="btnUnitF" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/15 text-white cursor-pointer">°F</button>
+              <button onclick="setTempUnit('celsius')" id="btnUnitC" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 cursor-pointer">°C</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: NEWS RSS FEEDS -->
+      <div id="tab-news" class="settings-tab-panel hidden space-y-5">
+        <div>
+          <h3 class="font-semibold text-white">RSS News Sources</h3>
+          <p class="text-xs text-slate-400">Toggle feeds to include in your stream or add custom URLs</p>
+        </div>
+
+        <!-- Active & Preset Feeds List -->
+        <div id="rssSourcesList" class="space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Add Custom RSS Feed -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <label class="block text-xs font-medium text-slate-300">Add Custom RSS Feed</label>
+          <input type="text" id="customRssNameInput" placeholder="Feed Name (e.g., The Verge)"
+            class="w-full bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+          <div class="flex gap-2">
+            <input type="url" id="customRssUrlInput" placeholder="https://example.com/rss.xml"
+              class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+            <button onclick="addCustomRssFeed()"
+              class="accent-bg text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl hover:opacity-90 transition cursor-pointer">
+              Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Max Headlines Slider -->
+        <div class="space-y-2 pt-3 border-t border-white/10">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300 font-medium">Max Headlines Displayed</span>
+            <span id="maxNewsCountLabel" class="accent-text font-semibold">6 items</span>
+          </div>
+          <input type="range" id="maxNewsSlider" min="3" max="12" value="6" oninput="updateMaxNewsCount(this.value)" class="w-full" />
+        </div>
+      </div>
+
+      <!-- TAB 4: LAYOUT & GLASSMORPHISM THEME -->
+      <div id="tab-layout" class="settings-tab-panel hidden space-y-6">
+        <!-- Widget Visibility -->
+        <div class="space-y-3">
+          <h3 class="font-semibold text-white">Visible Widgets</h3>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Clock & Date</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="visClockToggle" checked onchange="toggleWidgetVisibility('clock', this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Live Weather</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="visWeatherToggle" checked onchange="toggleWidgetVisibility('weather', this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">News RSS Feed</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="visNewsToggle" checked onchange="toggleWidgetVisibility('news', this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Layout Presets -->
+        <div class="space-y-2.5 pt-3 border-t border-white/10">
+          <h3 class="font-semibold text-white">Layout Preset</h3>
+          <div class="grid grid-cols-1 gap-2">
+            <button onclick="setLayoutPreset('bottom-split')" data-layout="bottom-split"
+              class="layout-preset-btn p-3 rounded-xl border border-white/15 bg-white/10 text-left transition cursor-pointer">
+              <div class="text-xs font-semibold text-white">Bottom Split (Default)</div>
+              <div class="text-[11px] text-slate-400">Clock & Weather bottom-left, News feed bottom-right</div>
+            </button>
+            <button onclick="setLayoutPreset('centered-focus')" data-layout="centered-focus"
+              class="layout-preset-btn p-3 rounded-xl border border-white/10 bg-white/5 text-left transition cursor-pointer">
+              <div class="text-xs font-semibold text-white">Centered Focus</div>
+              <div class="text-[11px] text-slate-400">Hero clock & weather centered, compact news dock below</div>
+            </button>
+            <button onclick="setLayoutPreset('top-side')" data-layout="top-side"
+              class="layout-preset-btn p-3 rounded-xl border border-white/10 bg-white/5 text-left transition cursor-pointer">
+              <div class="text-xs font-semibold text-white">Top Bar + Side Feed</div>
+              <div class="text-[11px] text-slate-400">Clock & Weather top-left, full-height News sidebar right</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Glassmorphism Blur & Opacity -->
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <h3 class="font-semibold text-white">Glassmorphism & Accent</h3>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">Card Frosted Blur</span>
+              <span id="glassBlurLabel" class="accent-text font-semibold">18px</span>
+            </div>
+            <input type="range" id="glassBlurSlider" min="0" max="36" value="18" oninput="updateGlassBlur(this.value)" class="w-full" />
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300">Card Tint Opacity</span>
+              <span id="glassOpacityLabel" class="accent-text font-semibold">42%</span>
+            </div>
+            <input type="range" id="glassOpacitySlider" min="10" max="85" value="42" oninput="updateGlassOpacity(this.value)" class="w-full" />
+          </div>
+
+          <!-- Accent Color Swatches -->
+          <div class="space-y-2 pt-1">
+            <span class="block text-xs text-slate-300">Accent Color</span>
+            <div class="flex items-center gap-2.5">
+              <button onclick="setAccentColor('#38bdf8')" class="w-7 h-7 rounded-full bg-[#38bdf8] border-2 border-white/80 cursor-pointer" title="Sky Blue"></button>
+              <button onclick="setAccentColor('#34d399')" class="w-7 h-7 rounded-full bg-[#34d399] border-2 border-transparent hover:border-white/80 cursor-pointer" title="Emerald"></button>
+              <button onclick="setAccentColor('#fbbf24')" class="w-7 h-7 rounded-full bg-[#fbbf24] border-2 border-transparent hover:border-white/80 cursor-pointer" title="Amber Gold"></button>
+              <button onclick="setAccentColor('#f472b6')" class="w-7 h-7 rounded-full bg-[#f472b6] border-2 border-transparent hover:border-white/80 cursor-pointer" title="Rose"></button>
+              <button onclick="setAccentColor('#a78bfa')" class="w-7 h-7 rounded-full bg-[#a78bfa] border-2 border-transparent hover:border-white/80 cursor-pointer" title="Violet"></button>
+              <input type="color" id="customAccentPicker" value="#38bdf8" onchange="setAccentColor(this.value)"
+                class="w-7 h-7 rounded-full bg-transparent border-0 cursor-pointer" title="Custom Color" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Backup / Reset -->
+        <div class="space-y-3 pt-3 border-t border-white/10">
+          <h3 class="font-semibold text-white">Automatic Cloud Sync (All Browsers)</h3>
+          <p class="text-[11px] text-slate-400">Connect a free Firebase project once, then enter the same Sync Passphrase on any browser to auto-sync photos and settings without manual files.</p>
+
+          <div class="space-y-2 rounded-xl bg-white/[0.04] border border-white/10 p-3">
+            <div>
+              <label class="block text-[11px] text-slate-300 mb-1">Sync Passphrase (use the same phrase on all devices)</label>
+              <input type="text" id="syncRoomKeyInput" placeholder="e.g., alex-home-dashboard-2026"
+                class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
+            </div>
+
+            <div id="customFirebaseConfigSection" class="space-y-1.5">
+              <label class="block text-[11px] text-slate-300">Firebase Config JSON (required when self-hosted)</label>
+              <textarea id="customFirebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+                class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-white/40"></textarea>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="saveCloudSyncCredentials()"
+                class="flex-1 accent-bg text-slate-950 font-semibold text-xs py-1.5 px-3 rounded-lg hover:opacity-90 transition cursor-pointer">
+                Connect & Sync
+              </button>
+              <button onclick="copyMagicSyncLink()" title="Copy a direct link that auto-configures other devices"
+                class="py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white flex items-center gap-1 cursor-pointer">
+                <i data-lucide="link" class="w-3.5 h-3.5 accent-text"></i>
+                <span>Magic Link</span>
+              </button>
+              <button onclick="disconnectCloudSync()"
+                class="py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-slate-300 cursor-pointer">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <h3 class="font-semibold text-white pt-2">Portable Backup (Settings + Photos)</h3>
+          <p class="text-[11px] text-slate-400">Or export your settings and uploaded gallery photos into a single file to move manually.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportConfigJson()"
+              class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export Bundle</span>
+            </button>
+            <button onclick="document.getElementById('importConfigInput').click()"
+              class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Import Bundle</span>
+            </button>
+          </div>
+
+          <button id="resetDefaultsBtn" onclick="handleResetDefaults()"
+            class="w-full py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 text-xs font-medium transition cursor-pointer">
+            Reset All Settings to Defaults
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- 8. APPLICATION LOGIC (Cloud Sync, IndexedDB, Slideshow, Weather, RSS) -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const CUSTOM_SYNC_STORAGE_KEY = 'ambient_horizon_cloud_sync_v1';
+    const builtInAppId = typeof __app_id !== 'undefined' ? __app_id : 'ambdash3';
+    const DEFAULT_SYNC_ROOM = 'ambdash3-main';
+    const DEFAULT_EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBURoFDsyAY8A0YPd3baQXc4JfPqHbtvC8",
+      authDomain: "ambdash3.firebaseapp.com",
+      projectId: "ambdash3",
+      storageBucket: "ambdash3.firebasestorage.app",
+      messagingSenderId: "334736833220",
+      appId: "1:334736833220:web:1235d33634744d95e6e791",
+      measurementId: "G-9EFLWLRRQM"
+    };
+
+    let firebaseApp = null;
+    let firebaseAuth = null;
+    let firebaseDb = null;
+    let currentCloudUser = null;
+    let activeNamespaceId = builtInAppId;
+    let unsubscribeGallerySnapshot = null;
+    let unsubscribeSettingsSnapshot = null;
+
+    function absorbMagicSyncFromUrl() {
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/sync=([^&]+)/);
+        if (match && match[1]) {
+          const decoded = JSON.parse(decodeURIComponent(atob(match[1])));
+          if (decoded && (decoded.roomKey || decoded.firebaseConfigStr)) {
+            localStorage.setItem(CUSTOM_SYNC_STORAGE_KEY, JSON.stringify({
+              roomKey: decoded.roomKey || '',
+              firebaseConfigStr: decoded.firebaseConfigStr || '',
+            }));
+            // Clean hash from address bar without reloading
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }
+      } catch (e) {
+        console.warn('Could not parse magic sync URL parameter:', e);
+      }
+    }
+
+    function getSavedSyncCredentials() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_SYNC_STORAGE_KEY);
+        if (!raw) return { roomKey: DEFAULT_SYNC_ROOM, firebaseConfigStr: '' };
+        const parsed = JSON.parse(raw);
+        return {
+          roomKey: parsed.roomKey || DEFAULT_SYNC_ROOM,
+          firebaseConfigStr: parsed.firebaseConfigStr || '',
+        };
+      } catch (_) {
+        return { roomKey: DEFAULT_SYNC_ROOM, firebaseConfigStr: '' };
+      }
+    }
+
+    function sanitizeRoomKey(rawKey) {
+      return String(rawKey || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+
+    function updateSyncBanner(text, badge, isReady = false) {
+      const textEl = document.getElementById('cloudSyncStatusText');
+      const badgeEl = document.getElementById('cloudSyncBadge');
+      if (textEl) textEl.textContent = text;
+      if (badgeEl) {
+        badgeEl.textContent = badge;
+        badgeEl.className = `text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 ${
+          isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+        }`;
+      }
+    }
+
+    async function initCloudSync() {
+      try {
+        absorbMagicSyncFromUrl();
+        const savedCreds = getSavedSyncCredentials();
+        const roomInput = document.getElementById('syncRoomKeyInput');
+        const configInput = document.getElementById('customFirebaseConfigInput');
+        if (roomInput && savedCreds.roomKey) roomInput.value = savedCreds.roomKey;
+        if (configInput && savedCreds.firebaseConfigStr) configInput.value = savedCreds.firebaseConfigStr;
+
+        if (unsubscribeGallerySnapshot) { unsubscribeGallerySnapshot(); unsubscribeGallerySnapshot = null; }
+        if (unsubscribeSettingsSnapshot) { unsubscribeSettingsSnapshot(); unsubscribeSettingsSnapshot = null; }
+
+        let firebaseConfig = null;
+        let isCustomConfig = false;
+
+        if (savedCreds.firebaseConfigStr && savedCreds.firebaseConfigStr.trim()) {
+          // Allow users to paste either raw JSON or a JS snippet containing { apiKey: ... }
+          const cleaned = savedCreds.firebaseConfigStr
+            .trim()
+            .replace(/^[^{]*/, '')
+            .replace(/[^}]*$/, '')
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          firebaseConfig = JSON.parse(cleaned);
+          isCustomConfig = true;
+        } else if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = JSON.parse(__firebase_config);
+        } else {
+          firebaseConfig = DEFAULT_EMBEDDED_FIREBASE_CONFIG;
+        }
+
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          updateSyncBanner('Enter Firebase Config + Sync Passphrase in Style tab', 'Local Only', false);
+          return;
+        }
+
+        const cleanRoom = sanitizeRoomKey(savedCreds.roomKey);
+        activeNamespaceId = cleanRoom ? `room-${cleanRoom}` : builtInAppId;
+
+        // Re-initialize cleanly if switching Firebase projects
+        const existingApps = getApps();
+        for (const app of existingApps) {
+          await deleteApp(app);
+        }
+
+        firebaseApp = initializeApp(firebaseConfig);
+        firebaseAuth = getAuth(firebaseApp);
+        firebaseDb = getFirestore(firebaseApp);
+
+        if (!isCustomConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(firebaseAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(firebaseAuth);
+        }
+
+        onAuthStateChanged(firebaseAuth, (user) => {
+          currentCloudUser = user;
+          if (!user) return;
+          const label = cleanRoom ? `Synced Room: ${cleanRoom}` : `Cloud Synced (${user.uid.slice(0, 8)}…)`;
+          updateSyncBanner(label, 'Live Sync', true);
+          subscribeToCloudGallery(user);
+          subscribeToCloudSettings(user);
+        });
+      } catch (err) {
+        console.warn('Cloud sync setup error:', err);
+        updateSyncBanner('Check Firebase Config JSON or Firestore rules', 'Sync Error', false);
+      }
+    }
+
+    function subscribeToCloudGallery(user) {
+      if (!firebaseDb || !user) return;
+      if (unsubscribeGallerySnapshot) unsubscribeGallerySnapshot();
+
+      const galleryCol = collection(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos');
+      unsubscribeGallerySnapshot = onSnapshot(
+        galleryCol,
+        async (snapshot) => {
+          const cloudPhotos = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.dataUrl) {
+              cloudPhotos.push({
+                id: docSnap.id,
+                name: data.name || 'Synced Photo',
+                url: data.dataUrl,
+                isCurated: false,
+                isCloudSynced: true,
+                createdAt: data.createdAt || 0,
+              });
+            }
+          });
+
+          cloudPhotos.sort((a, b) => b.createdAt - a.createdAt);
+          window.__cloudGalleryPhotos = cloudPhotos;
+
+          if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
+            await window.rebuildPhotoGalleryFromSources();
+          }
+        },
+        (error) => {
+          console.warn('Gallery snapshot listener warning:', error);
+          updateSyncBanner('Firestore permission denied — enable public/auth rules', 'Rule Error', false);
+        }
+      );
+    }
+
+    function subscribeToCloudSettings(user) {
+      if (!firebaseDb || !user) return;
+      if (unsubscribeSettingsSnapshot) unsubscribeSettingsSnapshot();
+
+      const settingsDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'dashboardConfig', 'main');
+      unsubscribeSettingsSnapshot = onSnapshot(
+        settingsDoc,
+        (docSnap) => {
+          if (docSnap.exists() && typeof window.applyRemoteSettings === 'function') {
+            window.applyRemoteSettings(docSnap.data());
+          }
+        },
+        (error) => {
+          console.warn('Settings snapshot listener warning:', error);
+        }
+      );
+    }
+
+    window.cloudSavePhoto = async function (photoRecord) {
+      if (!firebaseDb || !currentCloudUser) return false;
+      try {
+        const photoDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos', photoRecord.id);
+        await setDoc(photoDoc, {
+          name: photoRecord.name,
+          dataUrl: photoRecord.dataUrl,
+          createdAt: photoRecord.createdAt || Date.now(),
+          uploadedBy: currentCloudUser.uid,
+        });
+        return true;
+      } catch (err) {
+        console.warn('Failed to push photo to cloud gallery:', err);
+        return false;
+      }
+    };
+
+    window.cloudDeletePhoto = async function (photoId) {
+      if (!firebaseDb || !currentCloudUser) return;
+      try {
+        const photoDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos', photoId);
+        await deleteDoc(photoDoc);
+      } catch (err) {
+        console.warn('Failed to delete photo from cloud gallery:', err);
+      }
+    };
+
+    window.cloudSaveSettings = async function (settingsObj) {
+      if (!firebaseDb || !currentCloudUser) return;
+      try {
+        const settingsDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'dashboardConfig', 'main');
+        await setDoc(settingsDoc, settingsObj, { merge: true });
+      } catch (err) {
+        console.warn('Failed to sync settings to cloud:', err);
+      }
+    };
+
+    window.saveCloudSyncCredentials = async function () {
+      const roomKey = document.getElementById('syncRoomKeyInput')?.value || '';
+      const firebaseConfigStr = document.getElementById('customFirebaseConfigInput')?.value || '';
+
+      if (!sanitizeRoomKey(roomKey)) {
+        if (typeof showToast === 'function') showToast('Please enter a Sync Passphrase.', 'error');
+        return;
+      }
+
+      localStorage.setItem(CUSTOM_SYNC_STORAGE_KEY, JSON.stringify({ roomKey, firebaseConfigStr }));
+      await initCloudSync();
+
+      // Push existing local settings & local photos up to the newly connected room
+      if (firebaseDb && currentCloudUser) {
+        if (typeof window.cloudSaveSettings === 'function') {
+          await window.cloudSaveSettings(appSettings);
+        }
+        if (typeof getAllUserPhotosFromDB === 'function') {
+          const localPhotos = await getAllUserPhotosFromDB();
+          for (const p of localPhotos) {
+            if (p.dataUrl) await window.cloudSavePhoto(p);
+          }
+        }
+        if (typeof showToast === 'function') showToast('Connected! Syncing photos & settings across browsers.');
+      } else {
+        if (typeof showToast === 'function') showToast('Could not connect. Check your Firebase Config JSON.', 'error');
+      }
+    };
+
+    window.disconnectCloudSync = async function () {
+      localStorage.removeItem(CUSTOM_SYNC_STORAGE_KEY);
+      const roomInput = document.getElementById('syncRoomKeyInput');
+      const configInput = document.getElementById('customFirebaseConfigInput');
+      if (roomInput) roomInput.value = '';
+      if (configInput) configInput.value = '';
+      currentCloudUser = null;
+      firebaseDb = null;
+      await initCloudSync();
+      if (typeof showToast === 'function') showToast('Reset to built-in ambdash3 cloud sync.');
+    };
+
+    window.copyMagicSyncLink = function () {
+      const savedCreds = getSavedSyncCredentials();
+      const payload = {
+        roomKey: document.getElementById('syncRoomKeyInput')?.value || savedCreds.roomKey || '',
+        firebaseConfigStr: document.getElementById('customFirebaseConfigInput')?.value || savedCreds.firebaseConfigStr || '',
+      };
+      const baseUrl = window.location.origin + window.location.pathname;
+      const magicUrl = (payload.roomKey || payload.firebaseConfigStr)
+        ? `${baseUrl}#sync=${btoa(encodeURIComponent(JSON.stringify(payload)))}`
+        : baseUrl;
+
+      const tempInput = document.createElement('input');
+      tempInput.value = magicUrl;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      if (typeof showToast === 'function') {
+        showToast('Magic Sync Link copied! Open it on any device to auto-sync.');
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudSync();
+    });
+  </script>
+
+  <script>
+    // =========================================================================
+    // A. CURATED DEFAULT PHOTOS & RSS FEEDS
+    // =========================================================================
+    const CURATED_PHOTOS = [
+      {
+        id: 'curated-1',
+        name: 'Alpine Dawn Ridge',
+        url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2400&q=85',
+        isCurated: true,
+      },
+      {
+        id: 'curated-2',
+        name: 'Misty Forest Pines',
+        url: 'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=2400&q=85',
+        isCurated: true,
+      },
+      {
+        id: 'curated-3',
+        name: 'Nordic Fjord Twilight',
+        url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=2400&q=85',
+        isCurated: true,
+      },
+      {
+        id: 'curated-4',
+        name: 'Desert Dunes Horizon',
+        url: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2400&q=85',
+        isCurated: true,
+      },
+    ];
+
+    const DEFAULT_RSS_FEEDS = [
+      { id: 'hn', name: 'Hacker News', url: 'https://hnrss.org/frontpage', enabled: true, custom: false },
+      { id: 'bbc', name: 'BBC World News', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', enabled: true, custom: false },
+      { id: 'nyt-tech', name: 'NYT Technology', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml', enabled: false, custom: false },
+      { id: 'npr', name: 'NPR News', url: 'https://feeds.npr.org/1001/rss.xml', enabled: false, custom: false },
+      { id: 'ars', name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index', enabled: false, custom: false },
+    ];
+
+    const FALLBACK_HEADLINES = [
+      {
+        title: 'Next-Generation Solid-State Batteries Achieve Record Energy Density in Field Trials',
+        link: 'https://news.ycombinator.com',
+        pubDate: new Date(Date.now() - 45 * 60000).toISOString(),
+        source: 'Tech Digest',
+      },
+      {
+        title: 'Global Observatories Capture High-Resolution View of Distant Exoplanet Atmosphere',
+        link: 'https://www.bbc.com/news',
+        pubDate: new Date(Date.now() - 2 * 3600000).toISOString(),
+        source: 'World Science',
+      },
+      {
+        title: 'Architectural Timber Skyscrapers Gain Momentum Across European Sustainable Cities',
+        link: 'https://www.npr.org',
+        pubDate: new Date(Date.now() - 4 * 3600000).toISOString(),
+        source: 'Urban Design',
+      },
+      {
+        title: 'Open-Source Web Standards Expand Local-First Storage and Offline Capabilities',
+        link: 'https://arstechnica.com',
+        pubDate: new Date(Date.now() - 6 * 3600000).toISOString(),
+        source: 'Dev Weekly',
+      },
+    ];
+
+    const DEFAULT_SETTINGS = {
+      // Slideshow
+      slideInterval: 20,
+      dimOpacity: 35,
+      shuffle: false,
+      kenBurns: true,
+      hiddenCuratedIds: [],
+      // Clock
+      customGreeting: '',
+      use24Hour: false,
+      showSeconds: false,
+      compactDate: false,
+      clockFont: 'sans',
+      // Weather
+      weatherLat: 40.7128,
+      weatherLon: -74.0060,
+      weatherCity: 'New York, NY',
+      tempUnit: 'fahrenheit',
+      // News
+      rssFeeds: JSON.parse(JSON.stringify(DEFAULT_RSS_FEEDS)),
+      selectedFeedFilter: 'all',
+      maxNewsItems: 6,
+      // Layout & Theme
+      visibleWidgets: { clock: true, weather: true, news: true },
+      layoutPreset: 'bottom-split',
+      glassBlur: 18,
+      glassOpacity: 42,
+      accentColor: '#38bdf8',
+    };
+
+    const STORAGE_KEY = 'ambient_horizon_settings_v1';
+    let appSettings = loadSettings();
+
+    // Runtime State
+    let allPhotos = [];
+    let currentSlideIndex = 0;
+    let activeSlideLayer = 'A';
+    let slideshowTimer = null;
+    let isSlideshowPlaying = true;
+    let cachedArticles = [];
+    let resetConfirmPending = false;
+    let isApplyingRemoteSettings = false;
+    window.__cloudGalleryPhotos = [];
+
+    // =========================================================================
+    // B. SETTINGS PERSISTENCE (localStorage + Cloud Sync)
+    // =========================================================================
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+        const parsed = JSON.parse(raw);
+        return {
+          ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+          ...parsed,
+          visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(parsed.visibleWidgets || {}) },
+          rssFeeds: Array.isArray(parsed.rssFeeds) && parsed.rssFeeds.length ? parsed.rssFeeds : JSON.parse(JSON.stringify(DEFAULT_RSS_FEEDS)),
+        };
+      } catch (e) {
+        console.warn('Failed to parse saved settings, using defaults:', e);
+        return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
+      } catch (e) {
+        console.warn('Could not persist settings to localStorage:', e);
+      }
+      if (!isApplyingRemoteSettings && typeof window.cloudSaveSettings === 'function') {
+        window.cloudSaveSettings(appSettings);
+      }
+    }
+
+    window.applyRemoteSettings = function (remoteData) {
+      if (!remoteData) return;
+      isApplyingRemoteSettings = true;
+      appSettings = {
+        ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+        ...remoteData,
+        visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(remoteData.visibleWidgets || {}) },
+        rssFeeds: Array.isArray(remoteData.rssFeeds) && remoteData.rssFeeds.length
+          ? remoteData.rssFeeds
+          : appSettings.rssFeeds,
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appSettings));
+      } catch (_) {}
+      applyAllSettingsToUI();
+      if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
+        window.rebuildPhotoGalleryFromSources();
+      }
+      isApplyingRemoteSettings = false;
+    };
+
+    // =========================================================================
+    // C. INDEXEDDB + CLOUD-READY IMAGE COMPRESSION & GALLERY CACHE
+    // =========================================================================
+    const DB_NAME = 'AmbientHorizonGalleryDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'userPhotos';
+
+    function compressImageForGallery(file, maxDimension = 1920, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          let { width, height } = img;
+          if (width > maxDimension || height > maxDimension) {
+            if (width > height) {
+              height = Math.round((height * maxDimension) / width);
+              width = maxDimension;
+            } else {
+              width = Math.round((width * maxDimension) / height);
+              height = maxDimension;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Ensure payload stays comfortably below 850KB for cloud & JSON portability
+          let currentQuality = quality;
+          let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+          while (dataUrl.length > 850000 && currentQuality > 0.45) {
+            currentQuality -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+          }
+          resolve(dataUrl);
+        };
+        img.onerror = (err) => {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    function openGalleryDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function getAllUserPhotosFromDB() {
+      try {
+        const db = await openGalleryDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const items = (req.result || []).map((item) => ({
+              id: item.id,
+              name: item.name,
+              url: item.dataUrl || (item.blob ? URL.createObjectURL(item.blob) : ''),
+              dataUrl: item.dataUrl || null,
+              isCurated: false,
+              createdAt: item.createdAt || 0,
+            })).filter((p) => p.url);
+            resolve(items);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        console.error('IndexedDB read error:', err);
+        return [];
+      }
+    }
+
+    async function saveUserPhotoToDB(file, existingRecord = null) {
+      const db = await openGalleryDB();
+      const id = existingRecord?.id || ('user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+      const cleanName = existingRecord?.name || file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Photo';
+      const dataUrl = existingRecord?.dataUrl || await compressImageForGallery(file);
+      const createdAt = existingRecord?.createdAt || Date.now();
+
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const record = { id, name: cleanName, dataUrl, createdAt };
+        const req = store.put(record);
+        req.onsuccess = () => {
+          resolve({
+            id,
+            name: cleanName,
+            url: dataUrl,
+            dataUrl,
+            isCurated: false,
+            createdAt,
+          });
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteUserPhotoFromDB(id) {
+      const db = await openGalleryDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // =========================================================================
+    // D. SLIDESHOW & PHOTO UPLOAD MANAGEMENT
+    // =========================================================================
+    window.rebuildPhotoGalleryFromSources = async function (preserveCurrentId = true) {
+      const previousPhotoId = allPhotos[currentSlideIndex]?.id;
+      const localUserPhotos = await getAllUserPhotosFromDB();
+      const cloudPhotos = Array.isArray(window.__cloudGalleryPhotos) ? window.__cloudGalleryPhotos : [];
+
+      // Merge local IndexedDB photos & cloud-synced photos without duplicates
+      const mergedMap = new Map();
+      for (const p of localUserPhotos) {
+        mergedMap.set(p.id, p);
+      }
+      for (const cp of cloudPhotos) {
+        if (!mergedMap.has(cp.id)) {
+          mergedMap.set(cp.id, cp);
+          // Cache cloud photo into local IndexedDB for instant offline access
+          saveUserPhotoToDB(null, {
+            id: cp.id,
+            name: cp.name,
+            dataUrl: cp.url,
+            createdAt: cp.createdAt,
+          }).catch(() => {});
+        }
+      }
+
+      const mergedUserPhotos = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const activeCurated = CURATED_PHOTOS.filter((p) => !appSettings.hiddenCuratedIds.includes(p.id));
+      allPhotos = [...mergedUserPhotos, ...activeCurated];
+
+      if (allPhotos.length === 0) {
+        appSettings.hiddenCuratedIds = [];
+        saveSettings();
+        allPhotos = [...CURATED_PHOTOS];
+      }
+
+      if (preserveCurrentId && previousPhotoId) {
+        const foundIdx = allPhotos.findIndex((p) => p.id === previousPhotoId);
+        currentSlideIndex = foundIdx !== -1 ? foundIdx : 0;
+      } else if (appSettings.shuffle && allPhotos.length > 1) {
+        currentSlideIndex = Math.floor(Math.random() * allPhotos.length);
+      } else {
+        currentSlideIndex = 0;
+      }
+
+      renderSlide(currentSlideIndex, true);
+      renderGalleryThumbnails();
+      restartSlideshowTimer();
+    };
+
+    async function initPhotoGallery() {
+      await window.rebuildPhotoGalleryFromSources(false);
+    }
+
+    function renderSlide(index, instant = false) {
+      if (!allPhotos.length) return;
+      currentSlideIndex = (index + allPhotos.length) % allPhotos.length;
+      const photo = allPhotos[currentSlideIndex];
+
+      const layerA = document.getElementById('slideLayerA');
+      const layerB = document.getElementById('slideLayerB');
+
+      const triggerSlideTransition = (incoming, outgoing) => {
+        incoming.style.backgroundImage = `url("${photo.url}")`;
+        // Reset animation so each new slide starts a fresh pan & zoom cycle
+        incoming.classList.remove('active', 'animating');
+        void incoming.offsetWidth;
+        incoming.classList.add('active', 'animating');
+        incoming.classList.toggle('paused', !isSlideshowPlaying);
+
+        if (outgoing) {
+          outgoing.classList.remove('active');
+          setTimeout(() => {
+            if (!outgoing.classList.contains('active')) {
+              outgoing.classList.remove('animating');
+            }
+          }, 1900);
+        }
+      };
+
+      if (instant) {
+        triggerSlideTransition(layerA, layerB);
+        activeSlideLayer = 'A';
+      } else {
+        const incoming = activeSlideLayer === 'A' ? layerB : layerA;
+        const outgoing = activeSlideLayer === 'A' ? layerA : layerB;
+
+        // Preload image to avoid flash
+        const img = new Image();
+        img.onload = () => {
+          triggerSlideTransition(incoming, outgoing);
+          activeSlideLayer = activeSlideLayer === 'A' ? 'B' : 'A';
+        };
+        img.onerror = () => {
+          triggerSlideTransition(incoming, outgoing);
+          activeSlideLayer = activeSlideLayer === 'A' ? 'B' : 'A';
+        };
+        img.src = photo.url;
+      }
+
+      document.getElementById('currentPhotoLabel').textContent = photo.name;
+      document.getElementById('photoCounterBadge').textContent = `${currentSlideIndex + 1}/${allPhotos.length}`;
+      renderGalleryThumbnails();
+    }
+
+    function nextSlide() {
+      if (allPhotos.length <= 1) return;
+      if (appSettings.shuffle) {
+        let nextIdx = currentSlideIndex;
+        while (nextIdx === currentSlideIndex) {
+          nextIdx = Math.floor(Math.random() * allPhotos.length);
+        }
+        renderSlide(nextIdx);
+      } else {
+        renderSlide(currentSlideIndex + 1);
+      }
+      restartSlideshowTimer();
+    }
+
+    function prevSlide() {
+      if (allPhotos.length <= 1) return;
+      renderSlide(currentSlideIndex - 1);
+      restartSlideshowTimer();
+    }
+
+    function restartSlideshowTimer() {
+      if (slideshowTimer) clearInterval(slideshowTimer);
+      if (isSlideshowPlaying && allPhotos.length > 1) {
+        slideshowTimer = setInterval(nextSlide, appSettings.slideInterval * 1000);
+      }
+    }
+
+    function toggleSlideshowPlay() {
+      isSlideshowPlaying = !isSlideshowPlaying;
+      const iconEl = document.getElementById('playPauseIcon');
+      iconEl.setAttribute('data-lucide', isSlideshowPlaying ? 'pause' : 'play');
+      lucide.createIcons();
+
+      const slides = document.querySelectorAll('.bg-slide');
+      slides.forEach((s) => s.classList.toggle('paused', !isSlideshowPlaying));
+
+      restartSlideshowTimer();
+    }
+
+    function triggerPhotoUpload() {
+      document.getElementById('photoFileInput').click();
+    }
+
+    async function handleFilesUpload(fileList) {
+      const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+      if (!files.length) {
+        showToast('Please select valid image files (JPG, PNG, WebP).', 'error');
+        return;
+      }
+
+      let addedCount = 0;
+      let cloudSyncedCount = 0;
+      for (const file of files) {
+        try {
+          const saved = await saveUserPhotoToDB(file);
+          allPhotos.unshift(saved);
+          addedCount++;
+          if (typeof window.cloudSavePhoto === 'function') {
+            const synced = await window.cloudSavePhoto(saved);
+            if (synced) cloudSyncedCount++;
+          }
+        } catch (err) {
+          console.error('Failed saving photo:', err);
+        }
+      }
+
+      if (addedCount > 0) {
+        renderSlide(0);
+        renderGalleryThumbnails();
+        restartSlideshowTimer();
+        const syncMsg = cloudSyncedCount > 0 ? ' & synced across devices' : '';
+        showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} to gallery${syncMsg}.`);
+      }
+    }
+
+    async function removePhotoFromGallery(id, isCurated) {
+      if (allPhotos.length <= 1) {
+        showToast('At least one photo must remain in the gallery.', 'error');
+        return;
+      }
+
+      if (isCurated) {
+        if (!appSettings.hiddenCuratedIds.includes(id)) {
+          appSettings.hiddenCuratedIds.push(id);
+          saveSettings();
+        }
+      } else {
+        await deleteUserPhotoFromDB(id);
+        if (typeof window.cloudDeletePhoto === 'function') {
+          window.cloudDeletePhoto(id);
+        }
+      }
+
+      const removedIdx = allPhotos.findIndex((p) => p.id === id);
+      if (removedIdx !== -1) {
+        const [removed] = allPhotos.splice(removedIdx, 1);
+        if (!removed.isCurated && removed.url.startsWith('blob:')) {
+          URL.revokeObjectURL(removed.url);
+        }
+      }
+
+      if (currentSlideIndex >= allPhotos.length) {
+        currentSlideIndex = 0;
+      }
+      renderSlide(currentSlideIndex, true);
+      renderGalleryThumbnails();
+      showToast('Photo removed from gallery.');
+    }
+
+    function renderGalleryThumbnails() {
+      const grid = document.getElementById('galleryThumbnailsGrid');
+      if (!grid) return;
+
+      grid.innerHTML = allPhotos
+        .map((photo, idx) => {
+          const isCurrent = idx === currentSlideIndex;
+          return `
+            <div onclick="renderSlide(${idx}); restartSlideshowTimer();"
+              class="group relative aspect-video rounded-xl overflow-hidden border-2 ${isCurrent ? 'accent-border' : 'border-white/10'} cursor-pointer bg-slate-900">
+              <img src="${photo.url}" alt="${escapeHtml(photo.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-80"></div>
+              <span class="absolute bottom-1 left-1.5 right-6 text-[10px] text-white truncate font-medium">${escapeHtml(photo.name)}</span>
+              <button onclick="event.stopPropagation(); removePhotoFromGallery('${photo.id}', ${photo.isCurated})"
+                title="Remove Photo"
+                class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // E. CLOCK & GREETING WIDGET
+    // =========================================================================
+    function updateClockWidget() {
+      const now = new Date();
+      const hours24 = now.getHours();
+
+      // Greeting
+      const greetingEl = document.getElementById('greetingContent');
+      if (appSettings.customGreeting && appSettings.customGreeting.trim()) {
+        greetingEl.textContent = appSettings.customGreeting.trim();
+      } else {
+        if (hours24 < 12) greetingEl.textContent = 'Good Morning';
+        else if (hours24 < 18) greetingEl.textContent = 'Good Afternoon';
+        else greetingEl.textContent = 'Good Evening';
+      }
+
+      // Time formatting
+      let hours = hours24;
+      let ampm = '';
+      if (!appSettings.use24Hour) {
+        ampm = hours >= 12 ? ' PM' : ' AM';
+        hours = hours % 12 || 12;
+      }
+      const hh = appSettings.use24Hour ? String(hours).padStart(2, '0') : String(hours);
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+
+      const timeStr = appSettings.showSeconds ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
+      const clockDisplay = document.getElementById('clockDisplay');
+      clockDisplay.innerHTML = appSettings.use24Hour
+        ? timeStr
+        : `${timeStr}<span class="text-2xl sm:text-3xl font-normal text-slate-300/90 ml-2">${ampm.trim()}</span>`;
+
+      // Date formatting
+      const dateOptions = appSettings.compactDate
+        ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
+        : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
+      document.getElementById('dateDisplay').textContent = now.toLocaleDateString(undefined, dateOptions);
+    }
+
+    // =========================================================================
+    // F. LIVE WEATHER WIDGET (Open-Meteo + Geocoding)
+    // =========================================================================
+    function mapWmoCodeToWeather(code) {
+      if (code === 0) return { label: 'Clear Sky', icon: 'sun' };
+      if (code === 1 || code === 2) return { label: 'Partly Cloudy', icon: 'cloud-sun' };
+      if (code === 3) return { label: 'Overcast', icon: 'cloud' };
+      if (code === 45 || code === 48) return { label: 'Foggy', icon: 'cloud-fog' };
+      if ([51, 53, 55, 56, 57].includes(code)) return { label: 'Drizzle', icon: 'cloud-drizzle' };
+      if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { label: 'Rain', icon: 'cloud-rain' };
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: 'Snow', icon: 'snowflake' };
+      if ([95, 96, 99].includes(code)) return { label: 'Thunderstorm', icon: 'cloud-lightning' };
+      return { label: 'Fair', icon: 'sun' };
+    }
+
+    async function fetchWeather() {
+      const { weatherLat, weatherLon, weatherCity, tempUnit } = appSettings;
+      const windUnit = tempUnit === 'fahrenheit' ? 'mph' : 'kmh';
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${weatherLat}&longitude=${weatherLon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=${tempUnit}&wind_speed_unit=${windUnit}&timezone=auto&forecast_days=4`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Weather API error');
+        const data = await res.json();
+
+        const current = data.current;
+        const daily = data.daily;
+        const wmo = mapWmoCodeToWeather(current.weather_code);
+
+        document.getElementById('weatherTemp').textContent = `${Math.round(current.temperature_2m)}°`;
+        document.getElementById('weatherCondition').textContent = wmo.label;
+        document.getElementById('weatherLocationName').textContent = weatherCity;
+        document.getElementById('weatherHumidity').textContent = `${current.relative_humidity_2m}%`;
+        document.getElementById('weatherWind').textContent = `${Math.round(current.wind_speed_10m)} ${windUnit}`;
+
+        const todayMax = Math.round(daily.temperature_2m_max[0]);
+        const todayMin = Math.round(daily.temperature_2m_min[0]);
+        document.getElementById('weatherHighLow').textContent = `H: ${todayMax}° · L: ${todayMin}°`;
+
+        const mainIconWrap = document.getElementById('weatherMainIcon');
+        mainIconWrap.innerHTML = `<i data-lucide="${wmo.icon}" class="w-7 h-7"></i>`;
+
+        // Next 3 days forecast (indices 1, 2, 3)
+        const forecastGrid = document.getElementById('weatherForecastGrid');
+        let forecastHtml = '';
+        for (let i = 1; i <= 3; i++) {
+          if (!daily.time[i]) break;
+          const dateObj = new Date(daily.time[i] + 'T12:00:00');
+          const dayName = dateObj.toLocaleDateString(undefined, { weekday: 'short' });
+          const dayWmo = mapWmoCodeToWeather(daily.weather_code[i]);
+          const maxT = Math.round(daily.temperature_2m_max[i]);
+          const minT = Math.round(daily.temperature_2m_min[i]);
+
+          forecastHtml += `
+            <div class="rounded-xl bg-white/5 px-2.5 py-2 flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="${dayWmo.icon}" class="w-3.5 h-3.5 accent-text shrink-0"></i>
+                <span class="text-slate-300 font-medium">${dayName}</span>
+              </div>
+              <span class="text-slate-100 font-semibold tabular-nums">${maxT}°<span class="text-slate-400 font-normal">/${minT}°</span></span>
+            </div>
+          `;
+        }
+        forecastGrid.innerHTML = forecastHtml;
+        lucide.createIcons();
+      } catch (err) {
+        console.warn('Weather fetch failed:', err);
+        document.getElementById('weatherCondition').textContent = 'Unavailable';
+      }
+    }
+
+    async function searchWeatherCity() {
+      const query = document.getElementById('citySearchInput').value.trim();
+      const resultsBox = document.getElementById('citySearchResults');
+      if (!query) return;
+
+      resultsBox.classList.remove('hidden');
+      resultsBox.innerHTML = `<div class="text-xs text-slate-400 py-1">Searching...</div>`;
+
+      try {
+        const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`);
+        const data = await res.json();
+        if (!data.results || !data.results.length) {
+          resultsBox.innerHTML = `<div class="text-xs text-slate-400 py-1">No matching cities found.</div>`;
+          return;
+        }
+
+        resultsBox.innerHTML = data.results
+          .map((city) => {
+            const label = [city.name, city.admin1, city.country_code].filter(Boolean).join(', ');
+            return `
+              <button onclick="selectWeatherCity(${city.latitude}, ${city.longitude}, '${escapeHtml(label).replace(/'/g, "\\'")}')"
+                class="w-full text-left px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 text-xs text-slate-200 flex items-center justify-between transition cursor-pointer">
+                <span>${escapeHtml(label)}</span>
+                <span class="text-[10px] text-slate-400">Select</span>
+              </button>
+            `;
+          })
+          .join('');
+      } catch (err) {
+        resultsBox.innerHTML = `<div class="text-xs text-rose-300 py-1">Search failed. Check connection.</div>`;
+      }
+    }
+
+    function selectWeatherCity(lat, lon, label) {
+      appSettings.weatherLat = lat;
+      appSettings.weatherLon = lon;
+      appSettings.weatherCity = label;
+      saveSettings();
+
+      document.getElementById('citySearchResults').classList.add('hidden');
+      document.getElementById('citySearchInput').value = '';
+      fetchWeather();
+      showToast(`Weather updated to ${label}`);
+    }
+
+    function useGeolocationWeather() {
+      if (!navigator.geolocation) {
+        showToast('Geolocation is not supported by your browser.', 'error');
+        return;
+      }
+
+      showToast('Requesting your location...');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          let cityLabel = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+
+          try {
+            const revRes = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+            if (revRes.ok) {
+              const revData = await revRes.json();
+              const addr = revData.address || {};
+              const city = addr.city || addr.town || addr.village || addr.county;
+              const state = addr.state || addr.country_code?.toUpperCase();
+              if (city) cityLabel = state ? `${city}, ${state}` : city;
+            }
+          } catch (_) {
+            // Fallback to coordinates if reverse geocoding unavailable
+          }
+
+          selectWeatherCity(lat, lon, cityLabel);
+        },
+        () => {
+          showToast('Location permission denied or unavailable.', 'error');
+        },
+        { timeout: 8000 }
+      );
+    }
+
+    // =========================================================================
+    // G. NEWS RSS FEED WIDGET (rss2json + AllOrigins XML Fallback + Offline)
+    // =========================================================================
+    async function fetchSingleRssFeed(feed) {
+      // Primary: rss2json public API
+      try {
+        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
+        const res = await fetch(apiUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
+            return data.items.map((item) => ({
+              title: stripHtml(item.title || 'Untitled'),
+              link: item.link || feed.url,
+              pubDate: item.pubDate || new Date().toISOString(),
+              source: feed.name,
+              feedId: feed.id,
+            }));
+          }
+        }
+      } catch (_) {
+        // Proceed to CORS proxy fallback
+      }
+
+      // Secondary: AllOrigins CORS proxy + DOMParser XML parsing
+      try {
+        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(feed.url)}`;
+        const res = await fetch(proxyUrl);
+        if (res.ok) {
+          const wrapper = await res.json();
+          if (wrapper && wrapper.contents) {
+            const parser = new DOMParser();
+            const xml = parser.parseFromString(wrapper.contents, 'text/xml');
+            const items = Array.from(xml.querySelectorAll('item, entry'));
+            if (items.length > 0) {
+              return items.slice(0, 15).map((node) => {
+                const title = node.querySelector('title')?.textContent?.trim() || 'Untitled';
+                const linkNode = node.querySelector('link');
+                const link = linkNode?.getAttribute('href') || linkNode?.textContent?.trim() || feed.url;
+                const pubDate =
+                  node.querySelector('pubDate')?.textContent ||
+                  node.querySelector('published')?.textContent ||
+                  node.querySelector('updated')?.textContent ||
+                  new Date().toISOString();
+                return {
+                  title: stripHtml(title),
+                  link,
+                  pubDate,
+                  source: feed.name,
+                  feedId: feed.id,
+                };
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn(`Fallback RSS fetch failed for ${feed.name}:`, err);
+      }
+
+      return [];
+    }
+
+    async function fetchNewsFeeds(manual = false) {
+      const refreshIcon = document.getElementById('refreshNewsIcon');
+      const statusBadge = document.getElementById('newsStatusBadge');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+      if (statusBadge) statusBadge.textContent = 'Updating...';
+
+      const activeFeeds = appSettings.rssFeeds.filter((f) => f.enabled);
+      if (!activeFeeds.length) {
+        cachedArticles = [];
+        renderNewsArticles();
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (statusBadge) statusBadge.textContent = 'No feeds';
+        return;
+      }
+
+      const results = await Promise.all(activeFeeds.map((f) => fetchSingleRssFeed(f)));
+      const merged = results.flat();
+
+      if (merged.length > 0) {
+        // Sort newest first
+        merged.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
+        cachedArticles = merged;
+        if (statusBadge) statusBadge.textContent = 'Live';
+        if (manual) showToast('News feed refreshed.');
+      } else {
+        // Use built-in sample headlines if offline or all feeds rate-limited
+        cachedArticles = FALLBACK_HEADLINES.map((h, i) => ({ ...h, feedId: 'fallback-' + i }));
+        if (statusBadge) statusBadge.textContent = 'Sample';
+        if (manual) showToast('Loaded offline sample headlines.', 'error');
+      }
+
+      renderNewsArticles();
+      if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+    }
+
+    function renderNewsArticles() {
+      const container = document.getElementById('newsFeedList');
+      const filter = appSettings.selectedFeedFilter;
+      let items = cachedArticles;
+
+      if (filter !== 'all') {
+        items = items.filter((a) => a.feedId === filter);
+      }
+
+      const limited = items.slice(0, appSettings.maxNewsItems);
+
+      if (!limited.length) {
+        container.innerHTML = `
+          <div class="py-10 text-center text-xs text-slate-400">
+            No headlines available. Enable an RSS source in Customize → News RSS.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = limited
+        .map((article) => {
+          const relTime = formatRelativeTime(article.pubDate);
+          return `
+            <a href="${escapeHtml(article.link)}" target="_blank" rel="noopener noreferrer"
+              class="group block rounded-xl bg-white/[0.04] hover:bg-white/[0.11] border border-white/[0.06] hover:border-white/20 p-3 transition">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 accent-text truncate max-w-[160px]">
+                  ${escapeHtml(article.source)}
+                </span>
+                <span class="text-[11px] text-slate-400 shrink-0">${relTime}</span>
+              </div>
+              <h4 class="text-xs sm:text-[13px] font-medium text-slate-100 group-hover:text-white leading-snug line-clamp-2">
+                ${escapeHtml(article.title)}
+              </h4>
+            </a>
+          `;
+        })
+        .join('');
+    }
+
+    function syncNewsDropdownAndSettingsList() {
+      // Quick dropdown in widget header
+      const selector = document.getElementById('quickFeedSelector');
+      const activeFeeds = appSettings.rssFeeds.filter((f) => f.enabled);
+      selector.innerHTML =
+        `<option value="all" class="bg-slate-900 text-white">All Active Feeds (${activeFeeds.length})</option>` +
+        activeFeeds
+          .map(
+            (f) =>
+              `<option value="${f.id}" class="bg-slate-900 text-white" ${appSettings.selectedFeedFilter === f.id ? 'selected' : ''}>${escapeHtml(f.name)}</option>`
+          )
+          .join('');
+
+      // Settings Drawer RSS List
+      const listEl = document.getElementById('rssSourcesList');
+      listEl.innerHTML = appSettings.rssFeeds
+        .map(
+          (feed) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-medium text-white truncate">${escapeHtml(feed.name)}</div>
+              <div class="text-[10px] text-slate-400 truncate">${escapeHtml(feed.url)}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${
+                feed.custom
+                  ? `<button onclick="deleteCustomRssFeed('${feed.id}')" title="Delete Feed" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>`
+                  : ''
+              }
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" ${feed.enabled ? 'checked' : ''} onchange="toggleRssFeedEnabled('${feed.id}', this.checked)" class="sr-only toggle-checkbox toggle-rss" />
+                <div class="toggle-track w-9 h-5 bg-white/15 rounded-full transition"></div>
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </label>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    function handleQuickFeedChange(val) {
+      appSettings.selectedFeedFilter = val;
+      saveSettings();
+      renderNewsArticles();
+    }
+
+    function toggleRssFeedEnabled(id, enabled) {
+      const feed = appSettings.rssFeeds.find((f) => f.id === id);
+      if (feed) {
+        feed.enabled = enabled;
+        if (!enabled && appSettings.selectedFeedFilter === id) {
+          appSettings.selectedFeedFilter = 'all';
+        }
+        saveSettings();
+        syncNewsDropdownAndSettingsList();
+        fetchNewsFeeds();
+      }
+    }
+
+    function addCustomRssFeed() {
+      const nameInput = document.getElementById('customRssNameInput');
+      const urlInput = document.getElementById('customRssUrlInput');
+      const name = nameInput.value.trim();
+      const url = urlInput.value.trim();
+
+      if (!name || !url) {
+        showToast('Enter both a feed name and valid RSS URL.', 'error');
+        return;
+      }
+
+      try {
+        new URL(url);
+      } catch (_) {
+        showToast('Please enter a valid URL starting with http:// or https://', 'error');
+        return;
+      }
+
+      const id = 'custom-' + Date.now();
+      appSettings.rssFeeds.push({ id, name, url, enabled: true, custom: true });
+      saveSettings();
+
+      nameInput.value = '';
+      urlInput.value = '';
+      syncNewsDropdownAndSettingsList();
+      fetchNewsFeeds();
+      showToast(`Added "${name}" RSS feed.`);
+    }
+
+    function deleteCustomRssFeed(id) {
+      appSettings.rssFeeds = appSettings.rssFeeds.filter((f) => f.id !== id);
+      if (appSettings.selectedFeedFilter === id) {
+        appSettings.selectedFeedFilter = 'all';
+      }
+      saveSettings();
+      syncNewsDropdownAndSettingsList();
+      fetchNewsFeeds();
+      showToast('Custom RSS feed removed.');
+    }
+
+    // =========================================================================
+    // H. CUSTOMIZATION CONTROLS, LAYOUT PRESETS & THEME APPLICATION
+    // =========================================================================
+    function applyAllSettingsToUI() {
+      // 1. CSS Variables (Glassmorphism & Accent)
+      document.documentElement.style.setProperty('--glass-blur', `${appSettings.glassBlur}px`);
+      document.documentElement.style.setProperty('--glass-bg', `rgba(15, 23, 42, ${appSettings.glassOpacity / 100})`);
+      document.documentElement.style.setProperty('--accent-color', appSettings.accentColor);
+
+      // 2. Dimming & Ken Burns
+      document.getElementById('bgDimLayer').style.opacity = appSettings.dimOpacity / 100;
+      const slideshowContainer = document.getElementById('slideshowContainer');
+      slideshowContainer.classList.toggle('ken-burns-enabled', appSettings.kenBurns);
+
+      // 3. Clock Font & Styling
+      const clockDisplay = document.getElementById('clockDisplay');
+      clockDisplay.classList.remove('font-sans', 'font-serif', 'font-mono');
+      clockDisplay.classList.add(`font-${appSettings.clockFont}`);
+      updateClockWidget();
+
+      // 4. Widget Visibility
+      document.getElementById('clockWidget').classList.toggle('hidden', !appSettings.visibleWidgets.clock);
+      document.getElementById('weatherWidget').classList.toggle('hidden', !appSettings.visibleWidgets.weather);
+      document.getElementById('newsWidget').classList.toggle('hidden', !appSettings.visibleWidgets.news);
+
+      // 5. Layout Preset
+      applyLayoutPresetClasses(appSettings.layoutPreset);
+
+      // 6. Sync Controls State in Drawer
+      document.getElementById('intervalValueLabel').textContent = `${appSettings.slideInterval}s`;
+      document.querySelectorAll('.interval-btn').forEach((btn) => {
+        const active = Number(btn.dataset.interval) === appSettings.slideInterval;
+        btn.classList.toggle('bg-white/20', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-white/5', !active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      document.getElementById('dimOpacitySlider').value = appSettings.dimOpacity;
+      document.getElementById('dimValueLabel').textContent = `${appSettings.dimOpacity}%`;
+      document.getElementById('shuffleToggle').checked = appSettings.shuffle;
+      document.getElementById('kenBurnsToggle').checked = appSettings.kenBurns;
+
+      document.getElementById('customGreetingInput').value = appSettings.customGreeting;
+      document.getElementById('showSecondsToggle').checked = appSettings.showSeconds;
+      document.getElementById('compactDateToggle').checked = appSettings.compactDate;
+
+      document.getElementById('btn12Hour').className = `py-2 rounded-xl text-xs font-medium cursor-pointer ${!appSettings.use24Hour ? 'bg-white/15 text-white' : 'bg-white/5 text-slate-400'}`;
+      document.getElementById('btn24Hour').className = `py-2 rounded-xl text-xs font-medium cursor-pointer ${appSettings.use24Hour ? 'bg-white/15 text-white' : 'bg-white/5 text-slate-400'}`;
+
+      document.querySelectorAll('.font-style-btn').forEach((btn) => {
+        const active = btn.dataset.font === appSettings.clockFont;
+        btn.classList.toggle('bg-white/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-white/5', !active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+
+      document.getElementById('btnUnitF').className = `px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${appSettings.tempUnit === 'fahrenheit' ? 'bg-white/15 text-white' : 'text-slate-400'}`;
+      document.getElementById('btnUnitC').className = `px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${appSettings.tempUnit === 'celsius' ? 'bg-white/15 text-white' : 'text-slate-400'}`;
+
+      document.getElementById('maxNewsSlider').value = appSettings.maxNewsItems;
+      document.getElementById('maxNewsCountLabel').textContent = `${appSettings.maxNewsItems} items`;
+
+      document.getElementById('visClockToggle').checked = appSettings.visibleWidgets.clock;
+      document.getElementById('visWeatherToggle').checked = appSettings.visibleWidgets.weather;
+      document.getElementById('visNewsToggle').checked = appSettings.visibleWidgets.news;
+
+      document.querySelectorAll('.layout-preset-btn').forEach((btn) => {
+        const active = btn.dataset.layout === appSettings.layoutPreset;
+        btn.classList.toggle('bg-white/15', active);
+        btn.classList.toggle('border-white/30', active);
+        btn.classList.toggle('bg-white/5', !active);
+        btn.classList.toggle('border-white/10', !active);
+      });
+
+      document.getElementById('glassBlurSlider').value = appSettings.glassBlur;
+      document.getElementById('glassBlurLabel').textContent = `${appSettings.glassBlur}px`;
+      document.getElementById('glassOpacitySlider').value = appSettings.glassOpacity;
+      document.getElementById('glassOpacityLabel').textContent = `${appSettings.glassOpacity}%`;
+      document.getElementById('customAccentPicker').value = appSettings.accentColor;
+
+      syncNewsDropdownAndSettingsList();
+    }
+
+    function applyLayoutPresetClasses(preset) {
+      const stage = document.getElementById('dashboardStage');
+      const container = document.getElementById('widgetsContainer');
+      const primaryCol = document.getElementById('primaryWidgetsCol');
+      const clockWidget = document.getElementById('clockWidget');
+      const newsWidget = document.getElementById('newsWidget');
+
+      // Reset classes
+      stage.className = 'ui-chrome relative z-10 min-h-screen w-full px-4 sm:px-8 pt-20 pb-7 flex flex-col transition-all duration-300';
+      container.className = 'w-full max-w-[1600px] mx-auto flex gap-6 transition-all duration-300';
+      primaryCol.className = 'flex flex-col gap-4 w-full transition-all duration-300';
+      clockWidget.className = 'transition-all duration-300';
+      newsWidget.className = 'glass-panel rounded-2xl p-4 sm:p-5 w-full flex flex-col transition-all duration-300';
+
+      if (!appSettings.visibleWidgets.clock) clockWidget.classList.add('hidden');
+      if (!appSettings.visibleWidgets.news) newsWidget.classList.add('hidden');
+
+      if (preset === 'centered-focus') {
+        stage.classList.add('justify-center');
+        container.classList.add('flex-col', 'items-center', 'text-center');
+        primaryCol.classList.add('max-w-2xl', 'items-center');
+        clockWidget.classList.add('text-center');
+        document.getElementById('greetingText').classList.add('justify-center');
+        newsWidget.classList.add('max-w-2xl', 'max-h-[260px]', 'text-left');
+      } else if (preset === 'top-side') {
+        stage.classList.add('justify-start');
+        container.classList.add('flex-col', 'lg:flex-row', 'lg:items-stretch', 'justify-between', 'flex-1');
+        primaryCol.classList.add('lg:max-w-xl', 'justify-between');
+        document.getElementById('greetingText').classList.remove('justify-center');
+        newsWidget.classList.add('lg:w-[440px]', 'xl:w-[480px]', 'max-h-[calc(100vh-7.5rem)]');
+      } else {
+        // bottom-split (Default)
+        stage.classList.add('justify-end');
+        container.classList.add('flex-col', 'lg:flex-row', 'lg:items-end', 'justify-between');
+        primaryCol.classList.add('lg:max-w-xl');
+        document.getElementById('greetingText').classList.remove('justify-center');
+        newsWidget.classList.add('lg:w-[440px]', 'xl:w-[480px]', 'max-h-[430px]');
+      }
+    }
+
+    // Individual Control Handlers
+    function setSlideInterval(seconds) {
+      appSettings.slideInterval = seconds;
+      saveSettings();
+      applyAllSettingsToUI();
+      restartSlideshowTimer();
+    }
+
+    function updateDimOpacity(val) {
+      appSettings.dimOpacity = Number(val);
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function toggleShuffle(checked) {
+      appSettings.shuffle = checked;
+      saveSettings();
+    }
+
+    function toggleKenBurns(checked) {
+      appSettings.kenBurns = checked;
+      saveSettings();
+      applyAllSettingsToUI();
+
+      // Restart animation cleanly on the active slide when toggled on
+      if (checked) {
+        const activeLayer = activeSlideLayer === 'A'
+          ? document.getElementById('slideLayerA')
+          : document.getElementById('slideLayerB');
+        activeLayer.classList.remove('animating');
+        void activeLayer.offsetWidth;
+        activeLayer.classList.add('animating');
+        activeLayer.classList.toggle('paused', !isSlideshowPlaying);
+      }
+    }
+
+    function updateGreetingSetting(val) {
+      appSettings.customGreeting = val;
+      saveSettings();
+      updateClockWidget();
+    }
+
+    function setClockFormat(use24) {
+      appSettings.use24Hour = use24;
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function setClockFont(font) {
+      appSettings.clockFont = font;
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function toggleShowSeconds(checked) {
+      appSettings.showSeconds = checked;
+      saveSettings();
+      updateClockWidget();
+    }
+
+    function toggleCompactDate(checked) {
+      appSettings.compactDate = checked;
+      saveSettings();
+      updateClockWidget();
+    }
+
+    function setTempUnit(unit) {
+      appSettings.tempUnit = unit;
+      saveSettings();
+      applyAllSettingsToUI();
+      fetchWeather();
+    }
+
+    function updateMaxNewsCount(val) {
+      appSettings.maxNewsItems = Number(val);
+      saveSettings();
+      applyAllSettingsToUI();
+      renderNewsArticles();
+    }
+
+    function toggleWidgetVisibility(widgetKey, visible) {
+      appSettings.visibleWidgets[widgetKey] = visible;
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function setLayoutPreset(preset) {
+      appSettings.layoutPreset = preset;
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function updateGlassBlur(val) {
+      appSettings.glassBlur = Number(val);
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function updateGlassOpacity(val) {
+      appSettings.glassOpacity = Number(val);
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    function setAccentColor(hex) {
+      appSettings.accentColor = hex;
+      saveSettings();
+      applyAllSettingsToUI();
+    }
+
+    // =========================================================================
+    // I. DRAWER, TABS, ZEN MODE, EXPORT/IMPORT, TOASTS & SHORTCUTS
+    // =========================================================================
+    function toggleSettingsDrawer(open) {
+      const drawer = document.getElementById('settingsDrawer');
+      const backdrop = document.getElementById('settingsBackdrop');
+      if (!drawer || !backdrop) return;
+
+      if (open) {
+        drawer.classList.remove('translate-x-full');
+        backdrop.classList.remove('opacity-0', 'pointer-events-none');
+      } else {
+        drawer.classList.add('translate-x-full');
+        backdrop.classList.add('opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function switchSettingsTab(tabName) {
+      document.querySelectorAll('.settings-tab-panel').forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      document.querySelectorAll('.settings-tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-white/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+    }
+
+    function toggleZenMode() {
+      document.body.classList.toggle('zen-mode');
+    }
+
+    async function exportConfigJson() {
+      try {
+        const userPhotos = await getAllUserPhotosFromDB();
+        const portablePhotos = userPhotos
+          .filter((p) => p.dataUrl || (p.url && p.url.startsWith('data:')))
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            dataUrl: p.dataUrl || p.url,
+            createdAt: p.createdAt || Date.now(),
+          }));
+
+        const bundle = {
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          settings: appSettings,
+          photos: portablePhotos,
+        };
+
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ambient-horizon-bundle-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast(`Exported settings + ${portablePhotos.length} photo(s).`);
+      } catch (err) {
+        console.error('Export failed:', err);
+        showToast('Failed to export bundle.', 'error');
+      }
+    }
+
+    async function handleImportConfigFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const importedSettings = parsed.settings || parsed;
+
+        appSettings = {
+          ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+          ...importedSettings,
+          visibleWidgets: { ...DEFAULT_SETTINGS.visibleWidgets, ...(importedSettings.visibleWidgets || {}) },
+          rssFeeds: Array.isArray(importedSettings.rssFeeds) && importedSettings.rssFeeds.length
+            ? importedSettings.rssFeeds
+            : JSON.parse(JSON.stringify(DEFAULT_RSS_FEEDS)),
+        };
+        saveSettings();
+
+        let importedPhotosCount = 0;
+        if (Array.isArray(parsed.photos)) {
+          for (const photo of parsed.photos) {
+            if (photo && photo.dataUrl) {
+              const saved = await saveUserPhotoToDB(null, {
+                id: photo.id || ('user-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
+                name: photo.name || 'Imported Photo',
+                dataUrl: photo.dataUrl,
+                createdAt: photo.createdAt || Date.now(),
+              });
+              importedPhotosCount++;
+              if (typeof window.cloudSavePhoto === 'function') {
+                await window.cloudSavePhoto(saved);
+              }
+            }
+          }
+        }
+
+        applyAllSettingsToUI();
+        await window.rebuildPhotoGalleryFromSources(false);
+        fetchWeather();
+        fetchNewsFeeds();
+        showToast(`Imported settings${importedPhotosCount ? ` + ${importedPhotosCount} photo(s)` : ''}.`);
+      } catch (err) {
+        console.error('Import failed:', err);
+        showToast('Invalid JSON backup file.', 'error');
+      }
+    }
+
+    function handleResetDefaults() {
+      const btn = document.getElementById('resetDefaultsBtn');
+      if (!resetConfirmPending) {
+        resetConfirmPending = true;
+        btn.textContent = 'Click Again to Confirm Full Reset';
+        btn.classList.add('bg-rose-500/40', 'text-white');
+        setTimeout(() => {
+          resetConfirmPending = false;
+          if (btn) {
+            btn.textContent = 'Reset All Settings to Defaults';
+            btn.classList.remove('bg-rose-500/40', 'text-white');
+          }
+        }, 4000);
+        return;
+      }
+
+      resetConfirmPending = false;
+      btn.textContent = 'Reset All Settings to Defaults';
+      btn.classList.remove('bg-rose-500/40', 'text-white');
+
+      appSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      saveSettings();
+      applyAllSettingsToUI();
+      window.rebuildPhotoGalleryFromSources(false);
+      fetchWeather();
+      fetchNewsFeeds();
+      showToast('All settings restored to defaults.');
+    }
+
+    // =========================================================================
+    // J. UTILITIES (Toasts, Escaping, Relative Time)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const isError = type === 'error';
+      toast.className = `pointer-events-auto glass-panel rounded-2xl px-4 py-3 text-xs font-medium text-white flex items-center gap-2.5 shadow-xl border ${
+        isError ? 'border-rose-500/40 bg-rose-950/80' : 'border-white/20 bg-slate-900/85'
+      } transition-all duration-300 opacity-0 -translate-y-2`;
+
+      toast.innerHTML = `
+        <i data-lucide="${isError ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 ${isError ? 'text-rose-400' : 'accent-text'} shrink-0"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', '-translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function stripHtml(html) {
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || '').trim();
+    }
+
+    function formatRelativeTime(dateInput) {
+      const ts = new Date(dateInput).getTime();
+      if (isNaN(ts)) return 'Recent';
+      const diffMins = Math.max(1, Math.floor((Date.now() - ts) / 60000));
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays}d ago`;
+    }
+
+    // =========================================================================
+    // K. EVENT LISTENERS, DRAG & DROP, KEYBOARD SHORTCUTS & BOOTSTRAP
+    // =========================================================================
+    function initEventListeners() {
+      // File inputs
+      const photoInput = document.getElementById('photoFileInput');
+      if (photoInput) {
+        photoInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+          }
+        });
+      }
+
+      const importInput = document.getElementById('importConfigInput');
+      if (importInput) {
+        importInput.addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            handleImportConfigFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+      }
+
+      // Window-wide Drag & Drop for Photos
+      let dragDepth = 0;
+      const dropOverlay = document.getElementById('dropZoneOverlay');
+
+      window.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          dragDepth++;
+          dropOverlay.classList.remove('hidden');
+          dropOverlay.classList.add('flex');
+        }
+      });
+
+      window.addEventListener('dragover', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+        }
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
+            dropOverlay.classList.add('hidden');
+            dropOverlay.classList.remove('flex');
+          }
+        }
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        if (e.dataTransfer?.files?.length) {
+          handleFilesUpload(e.dataTransfer.files);
+        }
+      });
+
+      // Keyboard Shortcuts (ignored when typing in inputs)
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.key === 'ArrowRight') {
+          nextSlide();
+        } else if (e.key === 'ArrowLeft') {
+          prevSlide();
+        } else if (e.key.toLowerCase() === 'z') {
+          toggleZenMode();
+        } else if (e.key.toLowerCase() === 's') {
+          const drawer = document.getElementById('settingsDrawer');
+          const isOpen = !drawer.classList.contains('translate-x-full');
+          toggleSettingsDrawer(!isOpen);
+        } else if (e.key === 'Escape') {
+          toggleSettingsDrawer(false);
+        }
+      });
+    }
+
+    // Main App Entry Point
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        lucide.createIcons();
+        applyAllSettingsToUI();
+        initEventListeners();
+        await initPhotoGallery();
+
+        // Start 1-second clock loop
+        updateClockWidget();
+        setInterval(updateClockWidget, 1000);
+
+        // Fetch initial Weather & News, then refresh periodically
+        fetchWeather();
+        fetchNewsFeeds();
+        setInterval(fetchWeather, 20 * 60 * 1000);
+        setInterval(() => fetchNewsFeeds(false), 15 * 60 * 1000);
+      } catch (err) {
+        console.error('Dashboard initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
