@@ -236,7 +236,7 @@
         <i data-lucide="image-plus" class="w-8 h-8"></i>
       </div>
       <h2 class="text-2xl font-semibold text-white mb-2">Drop Photos to Add to Gallery</h2>
-      <p class="text-slate-300 text-sm">Supports JPG, PNG, WebP, and AVIF. Saved locally in your browser via IndexedDB.</p>
+      <p class="text-slate-300 text-sm">Supports JPG, PNG, WebP, and AVIF. Synced across all your devices automatically.</p>
     </div>
   </div>
 
@@ -462,7 +462,7 @@
         <div class="flex items-center justify-between">
           <div>
             <h3 class="font-semibold text-white">Background Gallery</h3>
-            <p class="text-xs text-slate-400">Synced across devices & saved locally</p>
+            <p class="text-xs text-slate-400">Two-way synced across devices & cached locally</p>
           </div>
           <button onclick="triggerPhotoUpload()"
             class="accent-bg text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer">
@@ -477,9 +477,15 @@
             <i data-lucide="cloud" class="w-4 h-4 accent-text shrink-0"></i>
             <span id="cloudSyncStatusText" class="text-slate-300 truncate">Connecting cross-device sync...</span>
           </div>
-          <span id="cloudSyncBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300 shrink-0">
-            Syncing
-          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="forceMirrorFromCloud()" title="Force refresh gallery & settings from cloud"
+              class="p-1.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Force Sync">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+            <span id="cloudSyncBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300">
+              Syncing
+            </span>
+          </div>
         </div>
 
         <!-- Thumbnail Grid -->
@@ -744,18 +750,18 @@
         <!-- Backup / Reset -->
         <div class="space-y-3 pt-3 border-t border-white/10">
           <h3 class="font-semibold text-white">Automatic Cloud Sync (All Browsers)</h3>
-          <p class="text-[11px] text-slate-400">Connect a free Firebase project once, then enter the same Sync Passphrase on any browser to auto-sync photos and settings without manual files.</p>
+          <p class="text-[11px] text-slate-400">Connected automatically to your Cloud Firestore project. Both devices share the same Sync Passphrase for two-way syncing.</p>
 
           <div class="space-y-2 rounded-xl bg-white/[0.04] border border-white/10 p-3">
             <div>
-              <label class="block text-[11px] text-slate-300 mb-1">Sync Passphrase (use the same phrase on all devices)</label>
-              <input type="text" id="syncRoomKeyInput" placeholder="e.g., alex-home-dashboard-2026"
+              <label class="block text-[11px] text-slate-300 mb-1">Sync Passphrase (same across all devices)</label>
+              <input type="text" id="syncRoomKeyInput" placeholder="e.g., ambdash3-main"
                 class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/40" />
             </div>
 
             <div id="customFirebaseConfigSection" class="space-y-1.5">
-              <label class="block text-[11px] text-slate-300">Firebase Config JSON (required when self-hosted)</label>
-              <textarea id="customFirebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+              <label class="block text-[11px] text-slate-300">Firebase Config Override (optional)</label>
+              <textarea id="customFirebaseConfigInput" rows="2" placeholder='Using built-in ambdash3 config automatically'
                 class="w-full bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white placeholder-slate-500 focus:outline-none focus:border-white/40"></textarea>
             </div>
 
@@ -829,6 +835,7 @@
     let activeNamespaceId = builtInAppId;
     let unsubscribeGallerySnapshot = null;
     let unsubscribeSettingsSnapshot = null;
+    window.__isCloudGalleryConnected = false;
 
     function absorbMagicSyncFromUrl() {
       try {
@@ -841,7 +848,6 @@
               roomKey: decoded.roomKey || '',
               firebaseConfigStr: decoded.firebaseConfigStr || '',
             }));
-            // Clean hash from address bar without reloading
             history.replaceState(null, '', window.location.pathname + window.location.search);
           }
         }
@@ -896,12 +902,12 @@
 
         if (unsubscribeGallerySnapshot) { unsubscribeGallerySnapshot(); unsubscribeGallerySnapshot = null; }
         if (unsubscribeSettingsSnapshot) { unsubscribeSettingsSnapshot(); unsubscribeSettingsSnapshot = null; }
+        window.__isCloudGalleryConnected = false;
 
         let firebaseConfig = null;
         let isCustomConfig = false;
 
         if (savedCreds.firebaseConfigStr && savedCreds.firebaseConfigStr.trim()) {
-          // Allow users to paste either raw JSON or a JS snippet containing { apiKey: ... }
           const cleaned = savedCreds.firebaseConfigStr
             .trim()
             .replace(/^[^{]*/, '')
@@ -924,7 +930,6 @@
         const cleanRoom = sanitizeRoomKey(savedCreds.roomKey);
         activeNamespaceId = cleanRoom ? `room-${cleanRoom}` : builtInAppId;
 
-        // Re-initialize cleanly if switching Firebase projects
         const existingApps = getApps();
         for (const app of existingApps) {
           await deleteApp(app);
@@ -950,7 +955,14 @@
         });
       } catch (err) {
         console.warn('Cloud sync setup error:', err);
-        updateSyncBanner('Check Firebase Config JSON or Firestore rules', 'Sync Error', false);
+        const code = err?.code || '';
+        if (code.includes('unauthorized-domain')) {
+          updateSyncBanner(`Add "${window.location.hostname}" to Firebase Authorized Domains`, 'Domain Error', false);
+        } else if (code.includes('admin-restricted-operation')) {
+          updateSyncBanner('Enable Anonymous Auth in Firebase Authentication', 'Auth Off', false);
+        } else {
+          updateSyncBanner(`Sync Error (${code || err.message || 'Check Rules'})`, 'Sync Error', false);
+        }
       }
     }
 
@@ -970,6 +982,7 @@
                 id: docSnap.id,
                 name: data.name || 'Synced Photo',
                 url: data.dataUrl,
+                dataUrl: data.dataUrl,
                 isCurated: false,
                 isCloudSynced: true,
                 createdAt: data.createdAt || 0,
@@ -979,17 +992,27 @@
 
           cloudPhotos.sort((a, b) => b.createdAt - a.createdAt);
           window.__cloudGalleryPhotos = cloudPhotos;
+          window.__isCloudGalleryConnected = true;
 
           if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
-            await window.rebuildPhotoGalleryFromSources();
+            await window.rebuildPhotoGalleryFromSources(true);
           }
         },
         (error) => {
           console.warn('Gallery snapshot listener warning:', error);
-          updateSyncBanner('Firestore permission denied — enable public/auth rules', 'Rule Error', false);
+          window.__isCloudGalleryConnected = false;
+          updateSyncBanner(`Firestore (${error.code || 'permission-denied'}) — check Rules`, 'Rule Error', false);
         }
       );
     }
+
+    window.forceMirrorFromCloud = async function () {
+      if (typeof showToast === 'function') showToast('Mirroring latest iPad gallery & settings...');
+      if (typeof clearAllLocalUserPhotosFromDB === 'function') {
+        await clearAllLocalUserPhotosFromDB();
+      }
+      await initCloudSync();
+    };
 
     function subscribeToCloudSettings(user) {
       if (!firebaseDb || !user) return;
@@ -1012,6 +1035,13 @@
     window.cloudSavePhoto = async function (photoRecord) {
       if (!firebaseDb || !currentCloudUser) return false;
       try {
+        // Guard against Firestore 1 MiB (1,048,576 bytes) document limit
+        const byteSize = new Blob([photoRecord.dataUrl || '']).size;
+        if (byteSize > 950000) {
+          console.warn('Photo payload too large for Firestore document:', byteSize);
+          return false;
+        }
+
         const photoDoc = doc(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos', photoRecord.id);
         await setDoc(photoDoc, {
           name: photoRecord.name,
@@ -1019,6 +1049,17 @@
           createdAt: photoRecord.createdAt || Date.now(),
           uploadedBy: currentCloudUser.uid,
         });
+
+        // Mark local copy as cloud-synced so deletions on other devices mirror cleanly
+        if (typeof saveUserPhotoToDB === 'function') {
+          await saveUserPhotoToDB(null, {
+            id: photoRecord.id,
+            name: photoRecord.name,
+            dataUrl: photoRecord.dataUrl,
+            isCloudSynced: true,
+            createdAt: photoRecord.createdAt || Date.now(),
+          });
+        }
         return true;
       } catch (err) {
         console.warn('Failed to push photo to cloud gallery:', err);
@@ -1058,7 +1099,6 @@
       localStorage.setItem(CUSTOM_SYNC_STORAGE_KEY, JSON.stringify({ roomKey, firebaseConfigStr }));
       await initCloudSync();
 
-      // Push existing local settings & local photos up to the newly connected room
       if (firebaseDb && currentCloudUser) {
         if (typeof window.cloudSaveSettings === 'function') {
           await window.cloudSaveSettings(appSettings);
@@ -1069,7 +1109,7 @@
             if (p.dataUrl) await window.cloudSavePhoto(p);
           }
         }
-        if (typeof showToast === 'function') showToast('Connected! Syncing photos & settings across browsers.');
+        if (typeof showToast === 'function') showToast('Connected! Two-way syncing photos & settings.');
       } else {
         if (typeof showToast === 'function') showToast('Could not connect. Check your Firebase Config JSON.', 'error');
       }
@@ -1079,7 +1119,7 @@
       localStorage.removeItem(CUSTOM_SYNC_STORAGE_KEY);
       const roomInput = document.getElementById('syncRoomKeyInput');
       const configInput = document.getElementById('customFirebaseConfigInput');
-      if (roomInput) roomInput.value = '';
+      if (roomInput) roomInput.value = DEFAULT_SYNC_ROOM;
       if (configInput) configInput.value = '';
       currentCloudUser = null;
       firebaseDb = null;
@@ -1284,35 +1324,47 @@
     const DB_VERSION = 1;
     const STORE_NAME = 'userPhotos';
 
-    function compressImageForGallery(file, maxDimension = 1920, quality = 0.82) {
+    function compressImageForGallery(file, maxDimension = 1600, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         const objectUrl = URL.createObjectURL(file);
         img.onload = () => {
           URL.revokeObjectURL(objectUrl);
-          let { width, height } = img;
-          if (width > maxDimension || height > maxDimension) {
-            if (width > height) {
-              height = Math.round((height * maxDimension) / width);
-              width = maxDimension;
-            } else {
-              width = Math.round((width * maxDimension) / height);
-              height = maxDimension;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-
-          // Ensure payload stays comfortably below 850KB for cloud & JSON portability
+          let currentMax = maxDimension;
           let currentQuality = quality;
-          let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
-          while (dataUrl.length > 850000 && currentQuality > 0.45) {
+          let dataUrl = '';
+
+          const renderCompressed = (dim, q) => {
+            let { width, height } = img;
+            if (width > dim || height > dim) {
+              if (width > height) {
+                height = Math.round((height * dim) / width);
+                width = dim;
+              } else {
+                width = Math.round((width * dim) / height);
+                height = dim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            return canvas.toDataURL('image/jpeg', q);
+          };
+
+          dataUrl = renderCompressed(currentMax, currentQuality);
+
+          // Step down quality first, then dimensions if needed (crucial for high-res iPad/iPhone photos)
+          while (dataUrl.length > 680000 && currentQuality > 0.42) {
             currentQuality -= 0.1;
-            dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+            dataUrl = renderCompressed(currentMax, currentQuality);
           }
+          while (dataUrl.length > 680000 && currentMax > 960) {
+            currentMax = Math.round(currentMax * 0.8);
+            dataUrl = renderCompressed(currentMax, 0.55);
+          }
+
           resolve(dataUrl);
         };
         img.onerror = (err) => {
@@ -1351,6 +1403,7 @@
               url: item.dataUrl || (item.blob ? URL.createObjectURL(item.blob) : ''),
               dataUrl: item.dataUrl || null,
               isCurated: false,
+              isCloudSynced: Boolean(item.isCloudSynced),
               createdAt: item.createdAt || 0,
             })).filter((p) => p.url);
             resolve(items);
@@ -1369,11 +1422,12 @@
       const cleanName = existingRecord?.name || file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Photo';
       const dataUrl = existingRecord?.dataUrl || await compressImageForGallery(file);
       const createdAt = existingRecord?.createdAt || Date.now();
+      const isCloudSynced = Boolean(existingRecord?.isCloudSynced);
 
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
-        const record = { id, name: cleanName, dataUrl, createdAt };
+        const record = { id, name: cleanName, dataUrl, isCloudSynced, createdAt };
         const req = store.put(record);
         req.onsuccess = () => {
           resolve({
@@ -1382,6 +1436,7 @@
             url: dataUrl,
             dataUrl,
             isCurated: false,
+            isCloudSynced,
             createdAt,
           });
         };
@@ -1400,6 +1455,21 @@
       });
     }
 
+    async function clearAllLocalUserPhotosFromDB() {
+      try {
+        const db = await openGalleryDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.clear();
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        console.warn('Could not clear local photo cache:', err);
+      }
+    }
+
     // =========================================================================
     // D. SLIDESHOW & PHOTO UPLOAD MANAGEMENT
     // =========================================================================
@@ -1407,22 +1477,35 @@
       const previousPhotoId = allPhotos[currentSlideIndex]?.id;
       const localUserPhotos = await getAllUserPhotosFromDB();
       const cloudPhotos = Array.isArray(window.__cloudGalleryPhotos) ? window.__cloudGalleryPhotos : [];
+      const cloudConnected = Boolean(window.__isCloudGalleryConnected);
 
-      // Merge local IndexedDB photos & cloud-synced photos without duplicates
       const mergedMap = new Map();
-      for (const p of localUserPhotos) {
-        mergedMap.set(p.id, p);
-      }
-      for (const cp of cloudPhotos) {
-        if (!mergedMap.has(cp.id)) {
+
+      if (cloudConnected) {
+        // Cloud Firestore is the exact master list—purge ANY local photo not in cloud
+        const cloudIds = new Set(cloudPhotos.map((cp) => cp.id));
+
+        for (const lp of localUserPhotos) {
+          if (!cloudIds.has(lp.id)) {
+            await deleteUserPhotoFromDB(lp.id).catch(() => {});
+          }
+        }
+
+        // Populate strictly from cloud & cache locally for offline resilience
+        for (const cp of cloudPhotos) {
           mergedMap.set(cp.id, cp);
-          // Cache cloud photo into local IndexedDB for instant offline access
           saveUserPhotoToDB(null, {
             id: cp.id,
             name: cp.name,
             dataUrl: cp.url,
+            isCloudSynced: true,
             createdAt: cp.createdAt,
           }).catch(() => {});
+        }
+      } else {
+        // Offline / pre-connection fallback: use local IndexedDB cache
+        for (const lp of localUserPhotos) {
+          mergedMap.set(lp.id, lp);
         }
       }
 
@@ -1464,7 +1547,6 @@
 
       const triggerSlideTransition = (incoming, outgoing) => {
         incoming.style.backgroundImage = `url("${photo.url}")`;
-        // Reset animation so each new slide starts a fresh pan & zoom cycle
         incoming.classList.remove('active', 'animating');
         void incoming.offsetWidth;
         incoming.classList.add('active', 'animating');
@@ -1487,7 +1569,6 @@
         const incoming = activeSlideLayer === 'A' ? layerB : layerA;
         const outgoing = activeSlideLayer === 'A' ? layerA : layerB;
 
-        // Preload image to avoid flash
         const img = new Image();
         img.onload = () => {
           triggerSlideTransition(incoming, outgoing);
@@ -1575,8 +1656,13 @@
         renderSlide(0);
         renderGalleryThumbnails();
         restartSlideshowTimer();
-        const syncMsg = cloudSyncedCount > 0 ? ' & synced across devices' : '';
-        showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} to gallery${syncMsg}.`);
+        if (cloudSyncedCount === addedCount) {
+          showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} & synced across devices.`);
+        } else if (window.__isCloudGalleryConnected) {
+          showToast(`Saved locally, but cloud sync failed (image too large).`, 'error');
+        } else {
+          showToast(`Added ${addedCount} photo${addedCount > 1 ? 's' : ''} to local gallery.`);
+        }
       }
     }
 
@@ -1629,7 +1715,7 @@
               <span class="absolute bottom-1 left-1.5 right-6 text-[10px] text-white truncate font-medium">${escapeHtml(photo.name)}</span>
               <button onclick="event.stopPropagation(); removePhotoFromGallery('${photo.id}', ${photo.isCurated})"
                 title="Remove Photo"
-                class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">
+                class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 hover:bg-rose-500 text-white flex items-center justify-center opacity-80 sm:opacity-0 group-hover:opacity-100 transition cursor-pointer">
                 <i data-lucide="x" class="w-3 h-3"></i>
               </button>
             </div>
@@ -1647,7 +1733,6 @@
       const now = new Date();
       const hours24 = now.getHours();
 
-      // Greeting
       const greetingEl = document.getElementById('greetingContent');
       if (appSettings.customGreeting && appSettings.customGreeting.trim()) {
         greetingEl.textContent = appSettings.customGreeting.trim();
@@ -1657,7 +1742,6 @@
         else greetingEl.textContent = 'Good Evening';
       }
 
-      // Time formatting
       let hours = hours24;
       let ampm = '';
       if (!appSettings.use24Hour) {
@@ -1674,7 +1758,6 @@
         ? timeStr
         : `${timeStr}<span class="text-2xl sm:text-3xl font-normal text-slate-300/90 ml-2">${ampm.trim()}</span>`;
 
-      // Date formatting
       const dateOptions = appSettings.compactDate
         ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }
         : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
@@ -1723,7 +1806,6 @@
         const mainIconWrap = document.getElementById('weatherMainIcon');
         mainIconWrap.innerHTML = `<i data-lucide="${wmo.icon}" class="w-7 h-7"></i>`;
 
-        // Next 3 days forecast (indices 1, 2, 3)
         const forecastGrid = document.getElementById('weatherForecastGrid');
         let forecastHtml = '';
         for (let i = 1; i <= 3; i++) {
@@ -1819,9 +1901,7 @@
               const state = addr.state || addr.country_code?.toUpperCase();
               if (city) cityLabel = state ? `${city}, ${state}` : city;
             }
-          } catch (_) {
-            // Fallback to coordinates if reverse geocoding unavailable
-          }
+          } catch (_) {}
 
           selectWeatherCity(lat, lon, cityLabel);
         },
@@ -1836,7 +1916,6 @@
     // G. NEWS RSS FEED WIDGET (rss2json + AllOrigins XML Fallback + Offline)
     // =========================================================================
     async function fetchSingleRssFeed(feed) {
-      // Primary: rss2json public API
       try {
         const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
         const res = await fetch(apiUrl);
@@ -1852,11 +1931,8 @@
             }));
           }
         }
-      } catch (_) {
-        // Proceed to CORS proxy fallback
-      }
+      } catch (_) {}
 
-      // Secondary: AllOrigins CORS proxy + DOMParser XML parsing
       try {
         const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(feed.url)}`;
         const res = await fetch(proxyUrl);
@@ -1913,13 +1989,11 @@
       const merged = results.flat();
 
       if (merged.length > 0) {
-        // Sort newest first
         merged.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
         cachedArticles = merged;
         if (statusBadge) statusBadge.textContent = 'Live';
         if (manual) showToast('News feed refreshed.');
       } else {
-        // Use built-in sample headlines if offline or all feeds rate-limited
         cachedArticles = FALLBACK_HEADLINES.map((h, i) => ({ ...h, feedId: 'fallback-' + i }));
         if (statusBadge) statusBadge.textContent = 'Sample';
         if (manual) showToast('Loaded offline sample headlines.', 'error');
@@ -1971,7 +2045,6 @@
     }
 
     function syncNewsDropdownAndSettingsList() {
-      // Quick dropdown in widget header
       const selector = document.getElementById('quickFeedSelector');
       const activeFeeds = appSettings.rssFeeds.filter((f) => f.enabled);
       selector.innerHTML =
@@ -1983,7 +2056,6 @@
           )
           .join('');
 
-      // Settings Drawer RSS List
       const listEl = document.getElementById('rssSourcesList');
       listEl.innerHTML = appSettings.rssFeeds
         .map(
@@ -2078,31 +2150,25 @@
     // H. CUSTOMIZATION CONTROLS, LAYOUT PRESETS & THEME APPLICATION
     // =========================================================================
     function applyAllSettingsToUI() {
-      // 1. CSS Variables (Glassmorphism & Accent)
       document.documentElement.style.setProperty('--glass-blur', `${appSettings.glassBlur}px`);
       document.documentElement.style.setProperty('--glass-bg', `rgba(15, 23, 42, ${appSettings.glassOpacity / 100})`);
       document.documentElement.style.setProperty('--accent-color', appSettings.accentColor);
 
-      // 2. Dimming & Ken Burns
       document.getElementById('bgDimLayer').style.opacity = appSettings.dimOpacity / 100;
       const slideshowContainer = document.getElementById('slideshowContainer');
       slideshowContainer.classList.toggle('ken-burns-enabled', appSettings.kenBurns);
 
-      // 3. Clock Font & Styling
       const clockDisplay = document.getElementById('clockDisplay');
       clockDisplay.classList.remove('font-sans', 'font-serif', 'font-mono');
       clockDisplay.classList.add(`font-${appSettings.clockFont}`);
       updateClockWidget();
 
-      // 4. Widget Visibility
       document.getElementById('clockWidget').classList.toggle('hidden', !appSettings.visibleWidgets.clock);
       document.getElementById('weatherWidget').classList.toggle('hidden', !appSettings.visibleWidgets.weather);
       document.getElementById('newsWidget').classList.toggle('hidden', !appSettings.visibleWidgets.news);
 
-      // 5. Layout Preset
       applyLayoutPresetClasses(appSettings.layoutPreset);
 
-      // 6. Sync Controls State in Drawer
       document.getElementById('intervalValueLabel').textContent = `${appSettings.slideInterval}s`;
       document.querySelectorAll('.interval-btn').forEach((btn) => {
         const active = Number(btn.dataset.interval) === appSettings.slideInterval;
@@ -2166,7 +2232,6 @@
       const clockWidget = document.getElementById('clockWidget');
       const newsWidget = document.getElementById('newsWidget');
 
-      // Reset classes
       stage.className = 'ui-chrome relative z-10 min-h-screen w-full px-4 sm:px-8 pt-20 pb-7 flex flex-col transition-all duration-300';
       container.className = 'w-full max-w-[1600px] mx-auto flex gap-6 transition-all duration-300';
       primaryCol.className = 'flex flex-col gap-4 w-full transition-all duration-300';
@@ -2190,7 +2255,6 @@
         document.getElementById('greetingText').classList.remove('justify-center');
         newsWidget.classList.add('lg:w-[440px]', 'xl:w-[480px]', 'max-h-[calc(100vh-7.5rem)]');
       } else {
-        // bottom-split (Default)
         stage.classList.add('justify-end');
         container.classList.add('flex-col', 'lg:flex-row', 'lg:items-end', 'justify-between');
         primaryCol.classList.add('lg:max-w-xl');
@@ -2199,7 +2263,6 @@
       }
     }
 
-    // Individual Control Handlers
     function setSlideInterval(seconds) {
       appSettings.slideInterval = seconds;
       saveSettings();
@@ -2223,7 +2286,6 @@
       saveSettings();
       applyAllSettingsToUI();
 
-      // Restart animation cleanly on the active slide when toggled on
       if (checked) {
         const activeLayer = activeSlideLayer === 'A'
           ? document.getElementById('slideLayerA')
@@ -2515,7 +2577,6 @@
     // K. EVENT LISTENERS, DRAG & DROP, KEYBOARD SHORTCUTS & BOOTSTRAP
     // =========================================================================
     function initEventListeners() {
-      // File inputs
       const photoInput = document.getElementById('photoFileInput');
       if (photoInput) {
         photoInput.addEventListener('change', (e) => {
@@ -2536,7 +2597,6 @@
         });
       }
 
-      // Window-wide Drag & Drop for Photos
       let dragDepth = 0;
       const dropOverlay = document.getElementById('dropZoneOverlay');
 
@@ -2575,7 +2635,6 @@
         }
       });
 
-      // Keyboard Shortcuts (ignored when typing in inputs)
       window.addEventListener('keydown', (e) => {
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -2604,11 +2663,9 @@
         initEventListeners();
         await initPhotoGallery();
 
-        // Start 1-second clock loop
         updateClockWidget();
         setInterval(updateClockWidget, 1000);
 
-        // Fetch initial Weather & News, then refresh periodically
         fetchWeather();
         fetchNewsFeeds();
         setInterval(fetchWeather, 20 * 60 * 1000);
