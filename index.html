@@ -489,9 +489,9 @@
             </div>
           </div>
           <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-white/5">
-            <span id="cloudSyncMetaText">Room: room-ambdash3-main</span>
+            <span id="cloudSyncMetaText">Project: ambdash3 · Room: room-ambdash3-main</span>
             <button onclick="pushAllLocalToCloud()" class="accent-text hover:underline cursor-pointer">
-              Push iPad Gallery → Cloud
+              Overwrite Cloud w/ This Device
             </button>
           </div>
         </div>
@@ -758,7 +758,7 @@
         <!-- Backup / Reset -->
         <div class="space-y-3 pt-3 border-t border-white/10">
           <h3 class="font-semibold text-white">Automatic Cloud Sync (All Browsers)</h3>
-          <p class="text-[11px] text-slate-400">Connected automatically to your Cloud Firestore project. Both devices share the same Sync Passphrase for two-way syncing.</p>
+          <p class="text-[11px] text-slate-400">Connected directly to Firebase project <strong class="text-slate-200">ambdash3</strong>. Both devices share the same Sync Passphrase for two-way syncing.</p>
 
           <div class="space-y-2 rounded-xl bg-white/[0.04] border border-white/10 p-3">
             <div>
@@ -820,11 +820,11 @@
   <!-- ===================================================================== -->
   <script type="module">
     import { initializeApp, getApps, getApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const CUSTOM_SYNC_STORAGE_KEY = 'ambient_horizon_cloud_sync_v1';
-    const builtInAppId = typeof __app_id !== 'undefined' ? __app_id : 'ambdash3';
+    const DEFAULT_PROJECT_NAMESPACE = 'ambdash3';
     const DEFAULT_SYNC_ROOM = 'ambdash3-main';
     const DEFAULT_EMBEDDED_FIREBASE_CONFIG = {
       apiKey: "AIzaSyBURoFDsyAY8A0YPd3baQXc4JfPqHbtvC8",
@@ -840,7 +840,8 @@
     let firebaseAuth = null;
     let firebaseDb = null;
     let currentCloudUser = null;
-    let activeNamespaceId = builtInAppId;
+    let activeProjectId = 'ambdash3';
+    let activeNamespaceId = `room-${DEFAULT_SYNC_ROOM}`;
     let activeConfigSignature = '';
     let unsubscribeGallerySnapshot = null;
     let unsubscribeSettingsSnapshot = null;
@@ -896,7 +897,7 @@
       if (textEl) textEl.textContent = text;
       if (metaEl) {
         const cloudCount = Array.isArray(window.__cloudGalleryPhotos) ? window.__cloudGalleryPhotos.length : 0;
-        metaEl.textContent = `Room: ${activeNamespaceId} · ${cloudCount} cloud photo${cloudCount === 1 ? '' : 's'}`;
+        metaEl.textContent = `${activeProjectId} · ${activeNamespaceId} (${cloudCount} cloud)`;
       }
       if (badgeEl) {
         badgeEl.textContent = badge;
@@ -918,9 +919,8 @@
         if (roomInput && savedCreds.roomKey) roomInput.value = savedCreds.roomKey;
         if (configInput && savedCreds.firebaseConfigStr) configInput.value = savedCreds.firebaseConfigStr;
 
-        let firebaseConfig = null;
-        let isCustomConfig = false;
-
+        // Always prioritize user override or the embedded ambdash3 project (never preview sandbox DB)
+        let firebaseConfig = DEFAULT_EMBEDDED_FIREBASE_CONFIG;
         if (savedCreds.firebaseConfigStr && savedCreds.firebaseConfigStr.trim()) {
           const cleaned = savedCreds.firebaseConfigStr
             .trim()
@@ -929,27 +929,16 @@
             .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
             .replace(/'/g, '"');
           firebaseConfig = JSON.parse(cleaned);
-          isCustomConfig = true;
-        } else if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          firebaseConfig = JSON.parse(__firebase_config);
-        } else {
-          firebaseConfig = DEFAULT_EMBEDDED_FIREBASE_CONFIG;
         }
 
-        if (!firebaseConfig || !firebaseConfig.apiKey) {
-          updateSyncBanner('Enter Firebase Config + Sync Passphrase in Style tab', 'Local Only', false);
-          return;
-        }
-
+        activeProjectId = firebaseConfig.projectId || 'ambdash3';
         const cleanRoom = sanitizeRoomKey(savedCreds.roomKey);
-        activeNamespaceId = cleanRoom ? `room-${cleanRoom}` : builtInAppId;
+        activeNamespaceId = cleanRoom ? `room-${cleanRoom}` : `room-${DEFAULT_SYNC_ROOM}`;
         const newConfigSig = JSON.stringify(firebaseConfig);
 
-        // Detach existing snapshot listeners safely before reattaching
         if (unsubscribeGallerySnapshot) { unsubscribeGallerySnapshot(); unsubscribeGallerySnapshot = null; }
         if (unsubscribeSettingsSnapshot) { unsubscribeSettingsSnapshot(); unsubscribeSettingsSnapshot = null; }
 
-        // Reuse existing Firebase App instance unless config changed
         if (!firebaseApp || activeConfigSignature !== newConfigSig || forceReinit) {
           if (getApps().length > 0 && activeConfigSignature !== newConfigSig) {
             for (const existing of getApps()) {
@@ -967,17 +956,13 @@
         }
 
         if (!firebaseAuth.currentUser) {
-          if (!isCustomConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(firebaseAuth, __initial_auth_token);
-          } else {
-            await signInAnonymously(firebaseAuth);
-          }
+          await signInAnonymously(firebaseAuth);
         }
 
         const user = firebaseAuth.currentUser;
         if (user) {
           currentCloudUser = user;
-          const label = cleanRoom ? `Synced Room: ${cleanRoom}` : `Cloud Synced (${user.uid.slice(0, 8)}…)`;
+          const label = `Synced Room: ${cleanRoom || DEFAULT_SYNC_ROOM}`;
           updateSyncBanner(label, 'Live Sync', true);
           subscribeToCloudGallery(user);
           subscribeToCloudSettings(user);
@@ -985,7 +970,7 @@
           onAuthStateChanged(firebaseAuth, (u) => {
             currentCloudUser = u;
             if (!u) return;
-            const label = cleanRoom ? `Synced Room: ${cleanRoom}` : `Cloud Synced (${u.uid.slice(0, 8)}…)`;
+            const label = `Synced Room: ${cleanRoom || DEFAULT_SYNC_ROOM}`;
             updateSyncBanner(label, 'Live Sync', true);
             subscribeToCloudGallery(u);
             subscribeToCloudSettings(u);
@@ -1035,7 +1020,7 @@
           window.__isCloudGalleryConnected = true;
 
           const cleanRoom = sanitizeRoomKey(getSavedSyncCredentials().roomKey);
-          updateSyncBanner(cleanRoom ? `Synced Room: ${cleanRoom}` : 'Cloud Synced', 'Live Sync', true);
+          updateSyncBanner(`Synced Room: ${cleanRoom || DEFAULT_SYNC_ROOM}`, 'Live Sync', true);
 
           if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
             await window.rebuildPhotoGalleryFromSources(true);
@@ -1069,7 +1054,7 @@
 
     window.forceMirrorFromCloud = async function () {
       try {
-        if (typeof showToast === 'function') showToast('Pulling latest iPad gallery & settings...');
+        if (typeof showToast === 'function') showToast('Pulling latest gallery & settings from ambdash3...');
         if (!firebaseDb || !currentCloudUser) {
           await initCloudSync(false);
         }
@@ -1078,7 +1063,6 @@
           return;
         }
 
-        // Clear local cache so projector becomes an exact clone of Firestore
         if (typeof clearAllLocalUserPhotosFromDB === 'function') {
           await clearAllLocalUserPhotosFromDB();
         }
@@ -1116,9 +1100,9 @@
         }
 
         const cleanRoom = sanitizeRoomKey(getSavedSyncCredentials().roomKey);
-        updateSyncBanner(cleanRoom ? `Synced Room: ${cleanRoom}` : 'Cloud Synced', 'Live Sync', true);
+        updateSyncBanner(`Synced Room: ${cleanRoom || DEFAULT_SYNC_ROOM}`, 'Live Sync', true);
         if (typeof showToast === 'function') {
-          showToast(`Mirrored ${cloudPhotos.length} photo(s) & settings from cloud!`);
+          showToast(`Mirrored ${cloudPhotos.length} photo(s) & settings from ambdash3!`);
         }
       } catch (err) {
         console.warn('Force mirror error:', err);
@@ -1138,21 +1122,34 @@
           return;
         }
 
-        let pushed = 0;
-        if (typeof getAllUserPhotosFromDB === 'function') {
-          const localPhotos = await getAllUserPhotosFromDB();
-          for (const p of localPhotos) {
-            if (p.dataUrl) {
-              const ok = await window.cloudSavePhoto(p);
-              if (ok) pushed++;
-            }
+        if (typeof showToast === 'function') showToast('Overwriting cloud with this device’s gallery & settings...');
+
+        const galleryCol = collection(firebaseDb, 'artifacts', activeNamespaceId, 'public', 'data', 'galleryPhotos');
+        const localPhotos = typeof getAllUserPhotosFromDB === 'function' ? await getAllUserPhotosFromDB() : [];
+        const localIds = new Set(localPhotos.map((p) => p.id));
+
+        // Remove any old/orphan photos in Firestore that are no longer on this device
+        const existingSnap = await getDocs(galleryCol);
+        for (const oldDoc of existingSnap.docs) {
+          if (!localIds.has(oldDoc.id)) {
+            await deleteDoc(oldDoc.ref).catch(() => {});
           }
         }
+
+        let pushed = 0;
+        for (const p of localPhotos) {
+          if (p.dataUrl) {
+            const ok = await window.cloudSavePhoto(p);
+            if (ok) pushed++;
+          }
+        }
+
         if (window.appSettings && typeof window.cloudSaveSettings === 'function') {
           await window.cloudSaveSettings(window.appSettings);
         }
+
         if (typeof showToast === 'function') {
-          showToast(`Pushed ${pushed} photo(s) & settings to cloud!`);
+          showToast(`Cloud updated with ${pushed} photo(s) & all settings!`);
         }
       } catch (err) {
         console.warn('Push to cloud failed:', err);
@@ -2800,12 +2797,3 @@
   </script>
 </body>
 </html>
-```
-
-Here is what I fixed in `index.html` and how to verify the iPad-to-Projector mirror in 10 seconds:
-
-1. **Fixed the Sync Button Crash:** The refresh (`↻`) button no longer tears down and re-initializes the active Firebase instance mid-flight—instead, it directly fetches the live `galleryPhotos` collection and `dashboardConfig` from Firestore without throwing an error.
-2. **Added Live Room & Photo Counter Diagnostics (`Customize → Gallery`):**
-   * Look right beneath the **Cloud Sync** banner in **Customize → Gallery** on both your iPad and your projector: it now displays the exact room (`Room: room-ambdash3-main · X cloud photos`).
-   * On your **iPad**, if it says `0 cloud photos`, tap **`Push iPad Gallery → Cloud`** once to upload your existing iPad photos and settings to `ambdash3`.
-   * On your **Projector**, make sure it shows **`Live Sync`** and `Room: room-ambdash3-main` (if you used the **Magic Link** button in **Customize → Style** on your iPad and opened that link on your projector, they are guaranteed to be in the exact same room).
