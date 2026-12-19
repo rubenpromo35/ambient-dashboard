@@ -1546,6 +1546,8 @@
       if (typeof window.rebuildPhotoGalleryFromSources === 'function') {
         window.rebuildPhotoGalleryFromSources();
       }
+      if (typeof fetchWeather === 'function') fetchWeather();
+      if (typeof fetchNewsFeeds === 'function') fetchNewsFeeds(false);
       isApplyingRemoteSettings = false;
     };
 
@@ -2851,12 +2853,78 @@
     let spotifyDemoProgressMs = 42000;
     let spotifyPollTimer = null;
     let spotifyProgressTimer = null;
+    let spotifyDemoAudioCtx = null;
+    let spotifyDemoMasterGain = null;
+    let spotifyDemoChordTimer = null;
     let spotifyLastState = {
       connected: false,
       isPlaying: false,
       progressMs: 42000,
       durationMs: 224000,
     };
+
+    const SPOTIFY_DEMO_CHORDS = [
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 392.0], // G6
+    ];
+
+    function stopSpotifyDemoAudio() {
+      if (spotifyDemoChordTimer) {
+        clearInterval(spotifyDemoChordTimer);
+        spotifyDemoChordTimer = null;
+      }
+      if (spotifyDemoMasterGain && spotifyDemoAudioCtx) {
+        try {
+          spotifyDemoMasterGain.gain.setTargetAtTime(0.0001, spotifyDemoAudioCtx.currentTime, 0.2);
+        } catch (_) {}
+      }
+    }
+
+    function playSpotifyDemoChord() {
+      if (!spotifyDemoAudioCtx || !spotifyDemoMasterGain || !spotifyDemoPlaying) return;
+      const chord = SPOTIFY_DEMO_CHORDS[spotifyDemoIdx % SPOTIFY_DEMO_CHORDS.length];
+      const now = spotifyDemoAudioCtx.currentTime;
+
+      chord.forEach((freq, i) => {
+        const osc = spotifyDemoAudioCtx.createOscillator();
+        const noteGain = spotifyDemoAudioCtx.createGain();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        noteGain.gain.setValueAtTime(0.0001, now);
+        noteGain.gain.linearRampToValueAtTime(0.06 / chord.length, now + 0.8);
+        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+
+        osc.connect(noteGain);
+        noteGain.connect(spotifyDemoMasterGain);
+        osc.start(now);
+        osc.stop(now + 4.5);
+      });
+    }
+
+    function startSpotifyDemoAudio() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!spotifyDemoAudioCtx) {
+          spotifyDemoAudioCtx = new AudioCtx();
+          spotifyDemoMasterGain = spotifyDemoAudioCtx.createGain();
+          spotifyDemoMasterGain.gain.value = 0.0001;
+          spotifyDemoMasterGain.connect(spotifyDemoAudioCtx.destination);
+        }
+        if (spotifyDemoAudioCtx.state === 'suspended') {
+          spotifyDemoAudioCtx.resume().catch(() => {});
+        }
+        spotifyDemoMasterGain.gain.setTargetAtTime(0.45, spotifyDemoAudioCtx.currentTime, 0.25);
+
+        if (spotifyDemoChordTimer) clearInterval(spotifyDemoChordTimer);
+        playSpotifyDemoChord();
+        spotifyDemoChordTimer = setInterval(playSpotifyDemoChord, 4200);
+      } catch (err) {
+        console.warn('Demo audio playback failed:', err);
+      }
+    }
 
     function getSpotifyRedirectUri() {
       return window.location.origin + window.location.pathname;
@@ -3099,6 +3167,11 @@
       const token = getStoredSpotifyToken();
       if (!token) {
         spotifyDemoPlaying = !spotifyDemoPlaying;
+        if (spotifyDemoPlaying) {
+          startSpotifyDemoAudio();
+        } else {
+          stopSpotifyDemoAudio();
+        }
         renderSpotifyDemo();
         return;
       }
@@ -3120,6 +3193,7 @@
       if (!token) {
         spotifyDemoIdx = (spotifyDemoIdx + 1) % SPOTIFY_DEMO_TRACKS.length;
         spotifyDemoProgressMs = 0;
+        if (spotifyDemoPlaying) startSpotifyDemoAudio();
         renderSpotifyDemo();
         return;
       }
@@ -3137,6 +3211,7 @@
       if (!token) {
         spotifyDemoIdx = (spotifyDemoIdx - 1 + SPOTIFY_DEMO_TRACKS.length) % SPOTIFY_DEMO_TRACKS.length;
         spotifyDemoProgressMs = 0;
+        if (spotifyDemoPlaying) startSpotifyDemoAudio();
         renderSpotifyDemo();
         return;
       }
@@ -3177,6 +3252,75 @@
           if (curTimeEl) curTimeEl.textContent = formatMsToTime(spotifyLastState.progressMs);
         }
       }, 1000);
+    }
+
+    function initEventListeners() {
+      const photoInput = document.getElementById('photoFileInput');
+      if (photoInput) {
+        photoInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+          }
+        });
+      }
+
+      const importInput = document.getElementById('importConfigInput');
+      if (importInput) {
+        importInput.addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            handleImportConfigFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+      }
+
+      // Drag & Drop Photo Upload
+      const dropOverlay = document.getElementById('dropZoneOverlay');
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          dragDepth++;
+          dropOverlay?.classList.remove('hidden');
+          dropOverlay?.classList.add('flex');
+        }
+      });
+      window.addEventListener('dragover', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          dropOverlay?.classList.add('hidden');
+          dropOverlay?.classList.remove('flex');
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          dragDepth = 0;
+          dropOverlay?.classList.add('hidden');
+          dropOverlay?.classList.remove('flex');
+          handleFilesUpload(e.dataTransfer.files);
+        }
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.key === 'ArrowRight') nextSlide();
+        else if (e.key === 'ArrowLeft') prevSlide();
+        else if (e.key === ' ') {
+          e.preventDefault();
+          toggleSlideshowPlay();
+        } else if (e.key.toLowerCase() === 'z') toggleZenMode();
+        else if (e.key.toLowerCase() === 's') {
+          const drawer = document.getElementById('settingsDrawer');
+          toggleSettingsDrawer(drawer?.classList.contains('translate-x-full'));
+        }
+      });
     }
 
     // Main App Entry Point
