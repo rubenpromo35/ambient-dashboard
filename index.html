@@ -419,6 +419,104 @@
   </main>
 
   <!-- ===================================================================== -->
+  <!-- 6B. EXPANDABLE SPOTIFY PLAYER WIDGET (Bottom-Left / Floating Pill)    -->
+  <!-- ===================================================================== -->
+  <div id="spotifyWidget" class="ui-chrome fixed bottom-5 left-5 z-30 transition-all duration-300 max-w-[340px] sm:max-w-sm">
+    <!-- Compact Pill: Always shows current album art, song title, artist & expand toggle -->
+    <div id="spotifyMiniBar" onclick="toggleSpotifyPanel()" role="button" tabindex="0"
+      class="glass-panel rounded-2xl p-2.5 pr-3.5 flex items-center gap-3 cursor-pointer hover:border-white/30 transition group">
+      <div class="relative w-11 h-11 rounded-xl overflow-hidden bg-slate-900/80 border border-white/10 shrink-0 flex items-center justify-center">
+        <img id="spotifyAlbumArt" src="https://placehold.co/120x120/0f172a/38bdf8?text=♪"
+          onerror="this.src='https://placehold.co/120x120/0f172a/38bdf8?text=♪'"
+          alt="Album Cover" class="w-full h-full object-cover" />
+        <span id="spotifyLiveDot" class="hidden absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950"></span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div id="spotifyTrackTitle" class="text-xs sm:text-sm font-semibold text-white truncate">Spotify Player</div>
+        <div id="spotifyTrackArtist" class="text-[11px] text-slate-300 truncate">Click to connect or expand</div>
+      </div>
+      <button type="button" onclick="event.stopPropagation(); toggleSpotifyPanel();"
+        class="p-1.5 rounded-xl bg-white/5 group-hover:bg-white/15 text-slate-300 hover:text-white transition shrink-0 cursor-pointer"
+        aria-label="Expand Spotify Controls">
+        <i id="spotifyChevronIcon" data-lucide="chevron-up" class="w-4 h-4 transition-transform duration-300"></i>
+      </button>
+    </div>
+
+    <!-- Expandable / Sliding Drawer for Controls & Login -->
+    <div id="spotifyExpandedPanel"
+      class="overflow-hidden transition-all duration-300 ease-out max-h-0 opacity-0 mt-2">
+      <div class="glass-panel rounded-2xl p-4 space-y-3.5">
+        <!-- Album & Progress Header -->
+        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="disc-3" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="spotifyAlbumName" class="truncate font-medium">No album loaded</span>
+          </div>
+          <span id="spotifyAuthBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300 shrink-0">
+            Demo
+          </span>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="space-y-1">
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div id="spotifyProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 tabular-nums">
+            <span id="spotifyTimeCurrent">0:00</span>
+            <span id="spotifyTimeTotal">0:00</span>
+          </div>
+        </div>
+
+        <!-- Playback Controls -->
+        <div class="flex items-center justify-center gap-3">
+          <button onclick="spotifyPrevTrack()" title="Previous Track"
+            class="p-2 rounded-full bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Previous Track">
+            <i data-lucide="skip-back" class="w-4 h-4"></i>
+          </button>
+          <button onclick="spotifyTogglePlay()" title="Play / Pause"
+            class="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shadow-lg transition cursor-pointer" aria-label="Play or Pause">
+            <i id="spotifyPlayPauseIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+          </button>
+          <button onclick="spotifyNextTrack()" title="Next Track"
+            class="p-2 rounded-full bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white transition cursor-pointer" aria-label="Next Track">
+            <i data-lucide="skip-forward" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Spotify Login / Client ID Controls -->
+        <div id="spotifyLoginSection" class="pt-3 border-t border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-slate-200">Spotify Account</span>
+            <button id="spotifyLogoutBtn" onclick="spotifyDisconnect()"
+              class="hidden text-[10px] text-rose-300 hover:text-rose-200 hover:underline cursor-pointer">
+              Disconnect
+            </button>
+          </div>
+
+          <div id="spotifyLoginForm" class="space-y-2">
+            <input type="text" id="spotifyClientIdInput" placeholder="Paste Spotify Client ID..."
+              class="w-full bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400/60" />
+            <div class="flex gap-2">
+              <button onclick="spotifyConnect()"
+                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs py-1.5 px-3 rounded-xl transition cursor-pointer">
+                Connect Spotify
+              </button>
+              <button onclick="spotifyRefreshPlayback(true)" title="Refresh current song"
+                class="py-1.5 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-white transition cursor-pointer" aria-label="Refresh Spotify">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-snug">
+              Redirect URI: <span id="spotifyRedirectUriHint" class="text-slate-300 select-all break-all"></span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- 7. SLIDE-OUT GLASSMORPHIC SETTINGS DRAWER                             -->
   <!-- ===================================================================== -->
   <div id="settingsBackdrop" onclick="toggleSettingsDrawer(false)"
@@ -692,6 +790,15 @@
             <span class="text-slate-200 text-xs font-medium">News RSS Feed</span>
             <div class="relative inline-flex items-center">
               <input type="checkbox" id="visNewsToggle" checked onchange="toggleWidgetVisibility('news', this.checked)" class="sr-only toggle-checkbox" />
+              <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
+              <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+            </div>
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-slate-200 text-xs font-medium">Spotify Player</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="visSpotifyToggle" checked onchange="toggleWidgetVisibility('spotify', this.checked)" class="sr-only toggle-checkbox" />
               <div class="toggle-track w-10 h-5 bg-white/15 rounded-full transition"></div>
               <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
             </div>
@@ -1365,11 +1472,12 @@
       selectedFeedFilter: 'all',
       maxNewsItems: 6,
       // Layout & Theme
-      visibleWidgets: { clock: true, weather: true, news: true },
+      visibleWidgets: { clock: true, weather: true, news: true, spotify: true },
       layoutPreset: 'bottom-split',
       glassBlur: 18,
       glassOpacity: 42,
       accentColor: '#38bdf8',
+      spotifyClientId: '',
     };
 
     const STORAGE_KEY = 'ambient_horizon_settings_v1';
@@ -2286,6 +2394,10 @@
       document.getElementById('clockWidget').classList.toggle('hidden', !appSettings.visibleWidgets.clock);
       document.getElementById('weatherWidget').classList.toggle('hidden', !appSettings.visibleWidgets.weather);
       document.getElementById('newsWidget').classList.toggle('hidden', !appSettings.visibleWidgets.news);
+      const spotifyWidgetEl = document.getElementById('spotifyWidget');
+      if (spotifyWidgetEl) {
+        spotifyWidgetEl.classList.toggle('hidden', appSettings.visibleWidgets.spotify === false);
+      }
 
       applyLayoutPresetClasses(appSettings.layoutPreset);
 
@@ -2327,6 +2439,13 @@
       document.getElementById('visClockToggle').checked = appSettings.visibleWidgets.clock;
       document.getElementById('visWeatherToggle').checked = appSettings.visibleWidgets.weather;
       document.getElementById('visNewsToggle').checked = appSettings.visibleWidgets.news;
+      const visSpotifyToggle = document.getElementById('visSpotifyToggle');
+      if (visSpotifyToggle) visSpotifyToggle.checked = appSettings.visibleWidgets.spotify !== false;
+
+      const spotifyClientInput = document.getElementById('spotifyClientIdInput');
+      if (spotifyClientInput && appSettings.spotifyClientId) {
+        spotifyClientInput.value = appSettings.spotifyClientId;
+      }
 
       document.querySelectorAll('.layout-preset-btn').forEach((btn) => {
         const active = btn.dataset.layout === appSettings.layoutPreset;
@@ -2696,83 +2815,368 @@
     // =========================================================================
     // K. EVENT LISTENERS, DRAG & DROP, KEYBOARD SHORTCUTS & BOOTSTRAP
     // =========================================================================
-    function initEventListeners() {
-      const photoInput = document.getElementById('photoFileInput');
-      if (photoInput) {
-        photoInput.addEventListener('change', (e) => {
-          if (e.target.files?.length) {
-            handleFilesUpload(e.target.files);
-            e.target.value = '';
-          }
-        });
+    // L. SPOTIFY PLAYER WIDGET (PKCE OAuth + Expandable Controls + Demo Mode)
+    // =========================================================================
+    const SPOTIFY_TOKEN_KEY = 'ambient_horizon_spotify_token_v1';
+    const SPOTIFY_VERIFIER_KEY = 'ambient_horizon_spotify_verifier_v1';
+    const SPOTIFY_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+
+    const SPOTIFY_DEMO_TRACKS = [
+      {
+        title: 'Midnight Horizon',
+        artist: 'Ambient Collective',
+        album: 'Late Night Signals',
+        art: 'https://placehold.co/160x160/0f172a/34d399?text=MH',
+        durationMs: 224000,
+      },
+      {
+        title: 'Glass & Rain',
+        artist: 'Nordic Echoes',
+        album: 'Windowpane Sessions',
+        art: 'https://placehold.co/160x160/1e293b/38bdf8?text=GR',
+        durationMs: 198000,
+      },
+      {
+        title: 'Subtle Glow',
+        artist: 'Kaito & Sol',
+        album: 'Morning Drift',
+        art: 'https://placehold.co/160x160/172554/a78bfa?text=SG',
+        durationMs: 245000,
+      },
+    ];
+
+    let spotifyExpanded = false;
+    let spotifyDemoIdx = 0;
+    let spotifyDemoPlaying = false;
+    let spotifyDemoProgressMs = 42000;
+    let spotifyPollTimer = null;
+    let spotifyProgressTimer = null;
+    let spotifyLastState = {
+      connected: false,
+      isPlaying: false,
+      progressMs: 42000,
+      durationMs: 224000,
+    };
+
+    function getSpotifyRedirectUri() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function formatMsToTime(ms) {
+      const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function toggleSpotifyPanel() {
+      spotifyExpanded = !spotifyExpanded;
+      const panel = document.getElementById('spotifyExpandedPanel');
+      const chevron = document.getElementById('spotifyChevronIcon');
+      if (!panel) return;
+      if (spotifyExpanded) {
+        panel.classList.remove('max-h-0', 'opacity-0');
+        panel.classList.add('max-h-[420px]', 'opacity-100');
+        if (chevron) chevron.classList.add('rotate-180');
+      } else {
+        panel.classList.add('max-h-0', 'opacity-0');
+        panel.classList.remove('max-h-[420px]', 'opacity-100');
+        if (chevron) chevron.classList.remove('rotate-180');
+      }
+    }
+
+    function renderSpotifyUI({ title, artist, album, art, isPlaying, progressMs, durationMs, connected }) {
+      spotifyLastState = { connected, isPlaying, progressMs: progressMs || 0, durationMs: durationMs || 0 };
+
+      const titleEl = document.getElementById('spotifyTrackTitle');
+      const artistEl = document.getElementById('spotifyTrackArtist');
+      const albumEl = document.getElementById('spotifyAlbumName');
+      const artEl = document.getElementById('spotifyAlbumArt');
+      const liveDot = document.getElementById('spotifyLiveDot');
+      const authBadge = document.getElementById('spotifyAuthBadge');
+      const playIcon = document.getElementById('spotifyPlayPauseIcon');
+      const barEl = document.getElementById('spotifyProgressBar');
+      const curTimeEl = document.getElementById('spotifyTimeCurrent');
+      const totTimeEl = document.getElementById('spotifyTimeTotal');
+      const logoutBtn = document.getElementById('spotifyLogoutBtn');
+      const loginForm = document.getElementById('spotifyLoginForm');
+
+      if (titleEl) titleEl.textContent = title || 'Spotify Player';
+      if (artistEl) artistEl.textContent = artist || (connected ? 'Nothing playing' : 'Connect to sync playback');
+      if (albumEl) albumEl.textContent = album || (connected ? 'No active device' : 'Demo Preview');
+      if (artEl && art) artEl.src = art;
+      if (liveDot) liveDot.classList.toggle('hidden', !isPlaying);
+
+      if (authBadge) {
+        authBadge.textContent = connected ? (isPlaying ? 'Playing' : 'Connected') : 'Demo';
+        authBadge.className = `text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 ${
+          connected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-slate-300'
+        }`;
       }
 
-      const importInput = document.getElementById('importConfigInput');
-      if (importInput) {
-        importInput.addEventListener('change', (e) => {
-          if (e.target.files?.[0]) {
-            handleImportConfigFile(e.target.files[0]);
-            e.target.value = '';
-          }
-        });
+      if (playIcon) {
+        playIcon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
+        lucide.createIcons();
       }
 
-      let dragDepth = 0;
-      const dropOverlay = document.getElementById('dropZoneOverlay');
+      const pct = durationMs > 0 ? Math.min(100, Math.round((progressMs / durationMs) * 100)) : 0;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (curTimeEl) curTimeEl.textContent = formatMsToTime(progressMs);
+      if (totTimeEl) totTimeEl.textContent = formatMsToTime(durationMs);
 
-      window.addEventListener('dragenter', (e) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
-          e.preventDefault();
-          dragDepth++;
-          dropOverlay.classList.remove('hidden');
-          dropOverlay.classList.add('flex');
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !connected);
+      if (loginForm) loginForm.classList.toggle('hidden', connected);
+    }
+
+    function renderSpotifyDemo() {
+      const track = SPOTIFY_DEMO_TRACKS[spotifyDemoIdx];
+      renderSpotifyUI({
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        art: track.art,
+        isPlaying: spotifyDemoPlaying,
+        progressMs: spotifyDemoProgressMs,
+        durationMs: track.durationMs,
+        connected: false,
+      });
+    }
+
+    function getStoredSpotifyToken() {
+      try {
+        const raw = localStorage.getItem(SPOTIFY_TOKEN_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed.expiresAt && Date.now() > parsed.expiresAt) {
+          localStorage.removeItem(SPOTIFY_TOKEN_KEY);
+          return null;
         }
+        return parsed.accessToken || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function generatePkceChallenge(verifier) {
+      const data = new TextEncoder().encode(verifier);
+      const digest = await window.crypto.subtle.digest('SHA-256', data);
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    }
+
+    async function spotifyConnect() {
+      const clientInput = document.getElementById('spotifyClientIdInput');
+      const clientId = (clientInput?.value || appSettings.spotifyClientId || '').trim();
+      if (!clientId) {
+        showToast('Enter your Spotify App Client ID first.', 'error');
+        return;
+      }
+
+      appSettings.spotifyClientId = clientId;
+      saveSettings();
+
+      const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(SPOTIFY_VERIFIER_KEY, verifier);
+      const challenge = await generatePkceChallenge(verifier);
+
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        scope: SPOTIFY_SCOPES,
+        redirect_uri: getSpotifyRedirectUri(),
+        code_challenge_method: 'S256',
+        code_challenge: challenge,
       });
 
-      window.addEventListener('dragover', (e) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
-          e.preventDefault();
-        }
-      });
+      window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
+    }
 
-      window.addEventListener('dragleave', (e) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
-          dragDepth = Math.max(0, dragDepth - 1);
-          if (dragDepth === 0) {
-            dropOverlay.classList.add('hidden');
-            dropOverlay.classList.remove('flex');
+    async function handleSpotifyOAuthCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (!code) return;
+
+      const verifier = localStorage.getItem(SPOTIFY_VERIFIER_KEY);
+      const clientId = (appSettings.spotifyClientId || '').trim();
+      if (!verifier || !clientId) return;
+
+      try {
+        const body = new URLSearchParams({
+          client_id: clientId,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: getSpotifyRedirectUri(),
+          code_verifier: verifier,
+        });
+
+        const res = await fetch('https://accounts.spotify.com/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+
+        if (!res.ok) throw new Error('Token exchange failed');
+        const data = await res.json();
+        if (data.access_token) {
+          localStorage.setItem(SPOTIFY_TOKEN_KEY, JSON.stringify({
+            accessToken: data.access_token,
+            expiresAt: Date.now() + ((data.expires_in || 3600) * 1000) - 60000,
+          }));
+          localStorage.removeItem(SPOTIFY_VERIFIER_KEY);
+          history.replaceState(null, '', window.location.pathname + window.location.hash);
+          showToast('Spotify connected!');
+        }
+      } catch (err) {
+        console.warn('Spotify OAuth error:', err);
+        showToast('Spotify login failed. Check your Client ID & Redirect URI.', 'error');
+      }
+    }
+
+    function spotifyDisconnect() {
+      localStorage.removeItem(SPOTIFY_TOKEN_KEY);
+      renderSpotifyDemo();
+      showToast('Spotify disconnected.');
+    }
+
+    async function spotifyRefreshPlayback(manual = false) {
+      const token = getStoredSpotifyToken();
+      if (!token) {
+        renderSpotifyDemo();
+        return;
+      }
+
+      try {
+        const res = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (res.status === 401) {
+          localStorage.removeItem(SPOTIFY_TOKEN_KEY);
+          renderSpotifyDemo();
+          return;
+        }
+
+        if (res.status === 204 || !res.ok) {
+          renderSpotifyUI({
+            title: 'Nothing Playing',
+            artist: 'Open Spotify on any device',
+            album: 'Ready to play',
+            art: 'https://placehold.co/120x120/0f172a/34d399?text=♪',
+            isPlaying: false,
+            progressMs: 0,
+            durationMs: 0,
+            connected: true,
+          });
+          if (manual) showToast('No active Spotify track right now.');
+          return;
+        }
+
+        const data = await res.json();
+        const item = data.item;
+        if (item) {
+          const artists = Array.isArray(item.artists) ? item.artists.map((a) => a.name).join(', ') : '';
+          const art = item.album?.images?.[0]?.url || 'https://placehold.co/120x120/0f172a/34d399?text=♪';
+          renderSpotifyUI({
+            title: item.name,
+            artist: artists,
+            album: item.album?.name || '',
+            art,
+            isPlaying: Boolean(data.is_playing),
+            progressMs: data.progress_ms || 0,
+            durationMs: item.duration_ms || 0,
+            connected: true,
+          });
+          if (manual) showToast('Spotify track synced.');
+        }
+      } catch (err) {
+        console.warn('Spotify fetch error:', err);
+      }
+    }
+
+    async function spotifyTogglePlay() {
+      const token = getStoredSpotifyToken();
+      if (!token) {
+        spotifyDemoPlaying = !spotifyDemoPlaying;
+        renderSpotifyDemo();
+        return;
+      }
+
+      const endpoint = spotifyLastState.isPlaying
+        ? 'https://api.spotify.com/v1/me/player/pause'
+        : 'https://api.spotify.com/v1/me/player/play';
+
+      try {
+        await fetch(endpoint, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
+        setTimeout(() => spotifyRefreshPlayback(false), 350);
+      } catch (err) {
+        showToast('Open Spotify on a device to control playback.', 'error');
+      }
+    }
+
+    async function spotifyNextTrack() {
+      const token = getStoredSpotifyToken();
+      if (!token) {
+        spotifyDemoIdx = (spotifyDemoIdx + 1) % SPOTIFY_DEMO_TRACKS.length;
+        spotifyDemoProgressMs = 0;
+        renderSpotifyDemo();
+        return;
+      }
+      try {
+        await fetch('https://api.spotify.com/v1/me/player/next', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setTimeout(() => spotifyRefreshPlayback(false), 350);
+      } catch (_) {}
+    }
+
+    async function spotifyPrevTrack() {
+      const token = getStoredSpotifyToken();
+      if (!token) {
+        spotifyDemoIdx = (spotifyDemoIdx - 1 + SPOTIFY_DEMO_TRACKS.length) % SPOTIFY_DEMO_TRACKS.length;
+        spotifyDemoProgressMs = 0;
+        renderSpotifyDemo();
+        return;
+      }
+      try {
+        await fetch('https://api.spotify.com/v1/me/player/previous', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setTimeout(() => spotifyRefreshPlayback(false), 350);
+      } catch (_) {}
+    }
+
+    async function initSpotifyWidget() {
+      const hint = document.getElementById('spotifyRedirectUriHint');
+      if (hint) hint.textContent = getSpotifyRedirectUri();
+
+      await handleSpotifyOAuthCallback();
+      await spotifyRefreshPlayback(false);
+
+      if (spotifyPollTimer) clearInterval(spotifyPollTimer);
+      spotifyPollTimer = setInterval(() => spotifyRefreshPlayback(false), 5000);
+
+      if (spotifyProgressTimer) clearInterval(spotifyProgressTimer);
+      spotifyProgressTimer = setInterval(() => {
+        if (!spotifyLastState.connected && spotifyDemoPlaying) {
+          spotifyDemoProgressMs += 1000;
+          const dur = SPOTIFY_DEMO_TRACKS[spotifyDemoIdx].durationMs;
+          if (spotifyDemoProgressMs >= dur) {
+            spotifyDemoIdx = (spotifyDemoIdx + 1) % SPOTIFY_DEMO_TRACKS.length;
+            spotifyDemoProgressMs = 0;
           }
+          renderSpotifyDemo();
+        } else if (spotifyLastState.connected && spotifyLastState.isPlaying && spotifyLastState.durationMs > 0) {
+          spotifyLastState.progressMs = Math.min(spotifyLastState.durationMs, spotifyLastState.progressMs + 1000);
+          const barEl = document.getElementById('spotifyProgressBar');
+          const curTimeEl = document.getElementById('spotifyTimeCurrent');
+          if (barEl) barEl.style.width = `${Math.min(100, Math.round((spotifyLastState.progressMs / spotifyLastState.durationMs) * 100))}%`;
+          if (curTimeEl) curTimeEl.textContent = formatMsToTime(spotifyLastState.progressMs);
         }
-      });
-
-      window.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dragDepth = 0;
-        dropOverlay.classList.add('hidden');
-        dropOverlay.classList.remove('flex');
-        if (e.dataTransfer?.files?.length) {
-          handleFilesUpload(e.dataTransfer.files);
-        }
-      });
-
-      window.addEventListener('keydown', (e) => {
-        const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-        if (e.key === 'ArrowRight') {
-          nextSlide();
-        } else if (e.key === 'ArrowLeft') {
-          prevSlide();
-        } else if (e.key.toLowerCase() === 'z') {
-          toggleZenMode();
-        } else if (e.key.toLowerCase() === 's') {
-          const drawer = document.getElementById('settingsDrawer');
-          const isOpen = !drawer.classList.contains('translate-x-full');
-          toggleSettingsDrawer(!isOpen);
-        } else if (e.key === 'Escape') {
-          toggleSettingsDrawer(false);
-        }
-      });
+      }, 1000);
     }
 
     // Main App Entry Point
@@ -2788,6 +3192,7 @@
 
         fetchWeather();
         fetchNewsFeeds();
+        initSpotifyWidget();
         setInterval(fetchWeather, 20 * 60 * 1000);
         setInterval(() => fetchNewsFeeds(false), 15 * 60 * 1000);
       } catch (err) {
